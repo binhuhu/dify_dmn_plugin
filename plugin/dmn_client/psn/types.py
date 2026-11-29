@@ -416,7 +416,8 @@ def actual(declared, node, nodes, control_values=None, tools=None):
             return (
                 "UNVERIFIED",
                 None,
-                "读的是不是能力表、场景目录或原值 → 事实 / 事实 → 特征表，图上看不出（这是%s）" % what,
+                "读的是不是能力表、场景目录或原值 → 事实 / 事实 → 特征表，图上看不出（这是%s）"
+                % what,
                 None,
             )
         rec = UNSEEN[rec]
