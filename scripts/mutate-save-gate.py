@@ -232,8 +232,8 @@ MUTANTS = [
         28,
         "cases 进了 REQUEST_KEYS（词表变）",
         VOCAB,
-        '    "scene_spelling_rollback",\n)',
-        '    "scene_spelling_rollback",\n    "cases",\n)',
+        '    "retire_solutions",\n)',
+        '    "retire_solutions",\n    "cases",\n)',
         T,
     ),
     (
@@ -643,8 +643,8 @@ MUTANTS = [
         79,
         "路由表可调闸不认回滚（LOST 照拦）",
         TABLE,
-        "            if auto is not None\n            else None,\n",
-        "            if False\n            else None,\n",
+        "            if auto is not None\n            else None,\n            live_scenes=",
+        "            if False\n            else None,\n            live_scenes=",
         RC2,
     ),
     (
@@ -667,7 +667,8 @@ MUTANTS = [
         82,
         "回执里看不出回滚",
         GATE,
-        '            **({"restore": dict(out.restore, relaxed=sorted(set(out.relaxed)))} if out.restore else {}),\n',
+        '            **(\n                {"restore": dict(out.restore, relaxed=sorted(set(out.relaxed)))}\n'
+        "                if out.restore\n                else {}\n            ),\n",
         "",
         RC2,
     ),
@@ -707,8 +708,8 @@ MUTANTS = [
         87,
         "读不出的历史版次让整次存表失败",
         GATE,
-        "        except Exception:  # an unreadable version is no rollback target; the save goes on as rc1 (review, low)\n            continue\n",
-        "        except Exception:  # an unreadable version is no rollback target; the save goes on as rc1 (review, low)\n            raise\n",
+        "            # an unreadable version is no rollback target; the save goes on as rc1 (review, low)\n            continue\n",
+        "            # an unreadable version is no rollback target; the save goes on as rc1 (review, low)\n            raise\n",
         RC2,
     ),
     (

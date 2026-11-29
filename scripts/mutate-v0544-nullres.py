@@ -31,8 +31,8 @@ MUTANTS = [
         1,
         "可空分支不跑（可空的表不核规则）（2 / 2a / 3a）",
         DECL,
-        '        if rid["nullable"]:\n            _nullable_resource(model)\n',
-        "        pass\n",
+        '            if rid["nullable"]:\n                _nullable_resource(model)\n',
+        "            pass\n",
         T,
     ),
     (

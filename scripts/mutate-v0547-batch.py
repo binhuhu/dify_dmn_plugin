@@ -214,8 +214,8 @@ MUTANTS = [
         14,
         "S14 decision table not memoised",
         ST,
-        """            out["result"] = evaluate_decision_table(clean, inputs, model_sources(clean["model"]), memo=memo)""",
-        """            out["result"] = evaluate_decision_table(clean, inputs, model_sources(clean["model"]), memo=None)""",
+        """                clean, inputs, model_sources(clean["model"]), memo=memo\n""",
+        """                clean, inputs, model_sources(clean["model"]), memo=None\n""",
         WIDE,
     ),
     (

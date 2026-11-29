@@ -32,8 +32,8 @@ TD = ["tests/test_v0542_default.py"]
 TR = ["tests/test_v0542_request_ids.py"]
 RI = "dmn_client/request_ids.py"
 
-CROSS_BODY = '    check_request_ids(clean)  # 0.5.42: before anything is read\n    missed = []\n    if role == SEARCH_INFO:\n        pin = clean["declare"]["capability_table"]\n        catalog = _pinned_catalog(tables, pin, "declare.capability_table")\n        _search_against(clean, catalog)\n        _json_typed_ops(clean, {INFO: catalog_infos(catalog)})\n    else:\n        check_reads(tables, clean, missed)\n    check_readers(tables, clean, missed)\n'
-CROSS_BODY_LATE = '    missed = []\n    if role == SEARCH_INFO:\n        pin = clean["declare"]["capability_table"]\n        catalog = _pinned_catalog(tables, pin, "declare.capability_table")\n        _search_against(clean, catalog)\n        _json_typed_ops(clean, {INFO: catalog_infos(catalog)})\n    else:\n        check_reads(tables, clean, missed)\n    check_readers(tables, clean, missed)\n    check_request_ids(clean)\n'
+CROSS_BODY = '    check_request_ids(clean)  # 0.5.42: before anything is read\n    missed = []\n    if role == SEARCH_INFO:\n        pin = clean["declare"]["capability_table"]\n        catalog = _pinned_catalog(tables, pin, "declare.capability_table")\n        _search_against(clean, catalog)\n        _json_typed_ops(clean, {INFO: catalog_infos(catalog)})\n    else:\n        types = check_reads(tables, clean, missed)\n        if expr_plan(clean["decision"], role) is not None:\n            # 2.0.108：上游的定义读到了，算式带着号与类型再核一遍（号在上游定义里由 check_reads 先核过，同条件）\n            plan = _typed_plan(clean["decision"], role, types)\n            _expr_outputs(plan, role, clean["declare"].get("outputs") or {}, strict=True)\n    check_readers(tables, clean, missed)\n'
+CROSS_BODY_LATE = '    missed = []\n    if role == SEARCH_INFO:\n        pin = clean["declare"]["capability_table"]\n        catalog = _pinned_catalog(tables, pin, "declare.capability_table")\n        _search_against(clean, catalog)\n        _json_typed_ops(clean, {INFO: catalog_infos(catalog)})\n    else:\n        types = check_reads(tables, clean, missed)\n        if expr_plan(clean["decision"], role) is not None:\n            # 2.0.108：上游的定义读到了，算式带着号与类型再核一遍（号在上游定义里由 check_reads 先核过，同条件）\n            plan = _typed_plan(clean["decision"], role, types)\n            _expr_outputs(plan, role, clean["declare"].get("outputs") or {}, strict=True)\n    check_readers(tables, clean, missed)\n    check_request_ids(clean)\n'
 
 # (number, what it breaks, file, old, new, tests)
 MUTANTS = [
@@ -75,8 +75,8 @@ MUTANTS = [
         6,
         "试跑的决策集把自己的来源交给组内互读（读方被拒）",
         ST,
-        '                clean, inputs, sources, out["source"] if stored else None\n',
-        '                clean, inputs, sources, out["source"]\n',
+        '                clean, inputs, sources, out["source"] if stored else None, memo=memo\n',
+        '                clean, inputs, sources, out["source"], memo=memo\n',
         T,
     ),
     (

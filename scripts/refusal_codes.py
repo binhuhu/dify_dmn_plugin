@@ -43,6 +43,7 @@ CALLS = {
 # 用在哪：按发码的模块归（一个码几个模块发，就几种都列）
 SCOPES = {
     "存表与读表": {
+        "core.py",  # 2026-11-28: the base's one code is ROUTE_TABLE_STALE (need_head, a write's expected_version)
         "route_store.py",
         "route_table.py",
         "stored_tables.py",
@@ -102,6 +103,40 @@ def scan(roots=ROOTS):
                 return a.value
             return consts.get(a.id) if isinstance(a, ast.Name) else None
 
+        def said(m):
+            """The sentence an argument says: a literal (or a constant that holds one), a template's source (meaning()
+            prefers the suite's sentence for those), a note for a detail dict; None for a bare variable, call or
+            attribute (2026-11-28: those went in as "q", "p", "{'from': c}")."""
+            text = val(m)
+            if text is not None:
+                return text
+            if isinstance(m, (ast.JoinedStr, ast.BinOp)):
+                return ast.unparse(m)[:300]
+            if isinstance(m, ast.Dict):
+                keys = [k.value for k in m.keys if isinstance(k, ast.Constant)]
+                return "（不带话：只回码与 detail，键 %s）" % "、".join(map(str, keys))
+            return None
+
+        # helpers like supplement_associations._need(ok, code, path) that raise with one fixed sentence
+        sentences = {}
+        for node in tree.body:
+            if (
+                isinstance(node, ast.FunctionDef)
+                and node.name.startswith("_need")
+                and len(node.body) == 1
+                and isinstance(node.body[0], ast.If)
+                and node.body[0].body
+                and isinstance(node.body[0].body[0], ast.Raise)
+                and isinstance(node.body[0].body[0].exc, ast.Call)
+            ):
+                lits = [
+                    a.value
+                    for a in node.body[0].body[0].exc.args
+                    if isinstance(a, ast.Constant) and isinstance(a.value, str)
+                ]
+                if lits and not CODE_RE.match(lits[0]):
+                    sentences[node.name] = lits[0]
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 fn = (
@@ -134,13 +169,12 @@ def scan(roots=ROOTS):
                                     and CODE_RE.match(x.value)
                                 )
                             ]
-                            if cand and v not in msg:
-                                m = cand[0]
-                                msg[v] = (
-                                    m.value
-                                    if isinstance(m, ast.Constant) and isinstance(m.value, str)
-                                    else ast.unparse(m)[:300]
-                                )
+                            text = said(cand[0]) if cand else None
+                            if text is None and fn in sentences:
+                                # the helper says one fixed sentence
+                                text = sentences[fn]
+                            if text is not None and v not in msg:
+                                msg[v] = text
             if isinstance(node, ast.FunctionDef):
                 names = [a.arg for a in node.args.args]
                 for name, d in zip(
@@ -206,9 +240,20 @@ def scope_of(files):
     return got
 
 
-def meaning(static, recorded):
+def looks_like_source(text):
+    """A meaning that is a piece of Python, not a sentence: a bare name, a dict / list / call written out."""
+    return not isinstance(text, str) or bool(SOURCE_LIKE.match(text))
+
+
+SOURCE_LIKE = re.compile(
+    r"^(?:[A-Za-z_][A-Za-z0-9_.]*|[{\[(].*|[A-Za-z_][A-Za-z0-9_.]*\(.*)$", re.S
+)
+
+
+def meaning(static, recorded, previous=None):
     """The plugin's own sentence: the source literal when it is plain text, else a sentence the suite saw, else the
-    source expression."""
+    meaning the register already has (written by hand when the plugin says no sentence), else the source expression or
+    the detail note."""
     if (
         isinstance(static, str)
         and static
@@ -216,7 +261,8 @@ def meaning(static, recorded):
         and "%" not in static
     ):
         return static
-    return (recorded or [None])[0] or static
+    kept = previous if previous and not looks_like_source(previous) else None
+    return (recorded or [None])[0] or kept or static
 
 
 def gen(recorded=None):
@@ -231,6 +277,11 @@ def gen(recorded=None):
     ):  # raised in the suite but not found statically (a code passed through a variable)
         if '"%s"' % code in text:  # a code only a test's stub raises is no plugin code
             found.setdefault(code, {"files": sorted(r.get("modules") or []), "message": None})
+    before = (
+        {x["code"]: x for x in json.load(open(REGISTER, encoding="utf-8"))["codes"]}
+        if os.path.exists(REGISTER)
+        else {}
+    )
     rows = []
     for code, v in sorted(found.items()):
         r = rec.get(code) or {}
@@ -243,7 +294,11 @@ def gen(recorded=None):
                 "emitted_by": v["files"],
                 "scope": scope_of(v["files"]),
                 "http_status": status,
-                "meaning": meaning(v["message"], r.get("messages")),
+                "meaning": meaning(
+                    v["message"],
+                    r.get("messages"),
+                    (before.get(code) or {}).get("meaning"),
+                ),
                 "tested": bool(r),
             }
         )
@@ -294,6 +349,8 @@ def check():
     for r in doc["codes"]:
         if not r.get("meaning") or not r.get("emitted_by") or not r.get("scope"):
             problems.append("这一行缺意思、谁发或用在哪：" + r["code"])
+        elif looks_like_source(r["meaning"]):
+            problems.append("这一行的意思是一段源码、不是话：%s（%s）" % (r["code"], r["meaning"]))
     return problems
 
 
