@@ -21,7 +21,7 @@ import re
 
 from dmn_client import capability_catalog as CC
 from dmn_client import chain_limits
-from dmn_client.route_table import RouteTableError
+from dmn_client.core import RouteTableError
 
 CODE = "CANDIDATE_FILTER_INVALID"
 KEYS = ("states", "window", "order", "limit", "recommend")

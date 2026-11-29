@@ -24,16 +24,13 @@ import re
 from datetime import datetime, timezone
 
 from dmn_client import capability_catalog, controlled, save_gate, stored_tables
+from dmn_client.core import STAMP, RouteTableError, _need, canon, need_head
 from dmn_client.route_table import (
     DEFAULT_ROUTE_TABLE,
     ROUTE_SCHEMAS,
     SOLUTION_TABLE_RE,
-    STAMP,
-    RouteTableError,
     StorageTables,
-    _need,
     _state,
-    canon,
     solution_entry,
     table_name,
     validate_doc,
@@ -779,9 +776,9 @@ def deactivate(storage, body, by, now, entry_signed=False):
     # 4 版次
     for m in members:
         have = heads[m["table"]]["version"]
-        _need(
-            m["expected_version"] == have,
-            "ROUTE_TABLE_STALE",
+        need_head(
+            m["expected_version"],
+            have,
             "表 %s 刚被改过（插件里是第 %d 版，请求是第 %d 版）：读最新版再停用"
             % (m["table"], have, m["expected_version"]),
             "tables",

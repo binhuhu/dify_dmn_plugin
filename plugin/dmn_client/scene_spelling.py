@@ -4,8 +4,9 @@ import copy
 import re
 
 from dmn_client import scene_id
+from dmn_client.core import RouteTableError
 from dmn_client.json_table import condition
-from dmn_client.route_table import ROUTE_SCHEMAS, RouteTableError
+from dmn_client.route_table import ROUTE_SCHEMAS
 
 SCHEMA_DECISION = "dmn-json.decision-table/v1"
 SCHEMA_DECISION_SET = "dmn-json.decision-set/v1"

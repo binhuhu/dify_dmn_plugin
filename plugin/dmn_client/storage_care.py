@@ -29,15 +29,8 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from dmn_client.capability_catalog import SCHEMA as CAPABILITY_SCHEMA
-from dmn_client.route_table import (
-    SKIP_MAX,
-    STAMP,
-    RouteTableError,
-    StorageTables,
-    StorageWriteFailed,
-    _need,
-    canon,
-)
+from dmn_client.core import STAMP, RouteTableError, _need, canon, need_head
+from dmn_client.route_table import SKIP_MAX, StorageTables, StorageWriteFailed
 from dmn_client.table_names import (
     STANDARD,
     alias_of,
@@ -643,13 +636,11 @@ def prune(storage, table, body, now=lambda: datetime.now(timezone.utc)):
         "confirm",
     )
     plan, groups, head_sid = _plan(storage, table, keep, half, now(), confirm)
-    _need(
-        type(body.get("expected_version")) is int
-        and body["expected_version"] == plan["head_version"],
-        "ROUTE_TABLE_STALE",
+    need_head(
+        body.get("expected_version"),
+        plan["head_version"],
         "表 %s 现在是第 %d 版，请求写的是第 %s 版：读最新状态后重新出清理计划"
         % (table, plan["head_version"], body.get("expected_version")),
-        "expected_version",
     )
     if sha is None:
         return dict(plan, applied=False)

@@ -46,7 +46,7 @@ import copy
 import re
 import unicodedata
 
-from dmn_client.route_table import RouteTableError, digest
+from dmn_client.core import RouteTableError, digest
 from dmn_client.table_names import CAPABILITY_OLD_NAME, CAPABILITY_TABLE, storage_name
 
 SCHEMA = "dmn-json.capability-catalog/v1"

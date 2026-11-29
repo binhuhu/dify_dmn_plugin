@@ -32,8 +32,9 @@ import copy
 import json
 
 from dmn_client import declarations, save_gate, scene_id
+from dmn_client.core import STAMP, RouteTableError, _need, canon, digest
 from dmn_client.route_store import run_op
-from dmn_client.route_table import STAMP, RouteTableError, StorageTables, _need, canon, digest
+from dmn_client.route_table import StorageTables
 from dmn_client.scene_spelling import respell
 from dmn_client.stored_tables import (
     FORMAT_DECISION,

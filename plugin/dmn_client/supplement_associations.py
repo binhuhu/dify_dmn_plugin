@@ -2,8 +2,8 @@
 
 import copy
 
+from dmn_client.core import RouteTableError
 from dmn_client.request_ids import ASSOC_GROUP_RE
-from dmn_client.route_table import RouteTableError
 
 GROUP_KEYS = {"assoc_id", "on", "any_of", "min_satisfied", "routing", "label"}
 ALTERNATIVE_KEYS = {"entity_type", "relation", "proof"}

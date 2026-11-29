@@ -9,9 +9,10 @@ from datetime import datetime
 import rfc8785
 
 from dmn_client.bindings import bind_inputs
+from dmn_client.core import RouteTableError
 from dmn_client.json_table import condition, equal
 from dmn_client.node_contract import ContractError, decode_object, make_result, prepare_invocation
-from dmn_client.route_table import FORMAT_V5, RouteTableError, materialize, settle_trial
+from dmn_client.route_table import FORMAT_V5, materialize, settle_trial
 from dmn_client.scene_spelling import scene_state
 
 PROFILE = "service-decision-table-v1"

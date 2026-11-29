@@ -22,7 +22,7 @@ import rfc8785
 
 from dmn_client import json_table, stored_tables
 from dmn_client.client import EngineError, json_object
-from dmn_client.route_table import RouteTableError
+from dmn_client.core import RouteTableError
 
 MAX_TABLE_BYTES = 1024 * 1024
 MAX_RESULT_BYTES = 2 * 1024 * 1024

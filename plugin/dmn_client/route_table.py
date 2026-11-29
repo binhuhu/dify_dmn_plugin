@@ -7,6 +7,8 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
+# the shared base (core.py): re-exported so that `from dmn_client.route_table import RouteTableError` keeps working
+from dmn_client.core import STAMP, RouteTableError, _need, canon, digest, need_head  # noqa: F401
 from dmn_client.scene_id import (  # noqa: F401
     CANONICAL_PATTERN,
     NEW_MODE_PATTERN,
@@ -176,30 +178,6 @@ PARAMETER = {
     "type": "string",
 }
 NULL = {"literal": None}
-
-
-class RouteTableError(Exception):
-    """User-facing validation error; message is shown in the editor as is."""
-
-    def __init__(self, code, message, path=""):
-        super().__init__(message)
-        self.code, self.message, self.path = code, message, path
-
-
-def canon(value):
-    """Same canonical JSON as the admission builder (scene_data.canon), so template refs match the published model."""
-    return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
-
-
-def digest(value):
-    return hashlib.sha256(canon(value).encode()).hexdigest()
-
-
-def _need(ok, code, message, path=""):
-    if not ok:
-        raise RouteTableError(code, message, path)
 
 
 def _codes(value, pattern, label, path):
@@ -915,7 +893,11 @@ def route_final_shape_gate(prev, clean, relax=None):
     write, is refused ROUTE_TABLE_TARGET_RETIRED). Only the route-table formats, and only a save over a head: the first store
     of a table is not compared, as in callability_gate (the live route table always has a head). relax: as in
     callability_gate, a rollback within save_gate.RESTORE_WINDOW reports it instead (it brings back what the head dropped)."""
-    if clean.get("schema") not in ROUTE_SCHEMAS or not prev or prev.get("schema") not in ROUTE_SCHEMAS:
+    if (
+        clean.get("schema") not in ROUTE_SCHEMAS
+        or not prev
+        or prev.get("schema") not in ROUTE_SCHEMAS
+    ):
         return
 
     def retired(doc):
@@ -950,7 +932,9 @@ def route_final_shape_gate(prev, clean, relax=None):
         "routes",
     )
     was = prev.get("resource_table")
-    bound = "路由表不再绑 resource_table（DMN 2.0.94）：头版没写的不能新写，头版写了的只能照留或去掉"
+    bound = (
+        "路由表不再绑 resource_table（DMN 2.0.94）：头版没写的不能新写，头版写了的只能照留或去掉"
+    )
     _need(
         clean.get("resource_table") is None
         or (was is not None and storage_name(clean["resource_table"]) == storage_name(was))
@@ -1173,9 +1157,12 @@ def callability_gate(prev, clean, sent=None, relax=None, live_scenes=None, retir
     retired = [k for k in gone if live_scenes is not None and canonical(k[0]) not in live_scenes]
     lost = [k for k in gone if k not in retired and k not in retire]
     if lost:
-        text = "%s 原来有能调的方案，这次存表把这一行删了、请求里也没在 retire_solutions 列出它%s：要降这个方案就在请求里写 retire_solutions 列出这一行（没方案就是没那一行），要换方案就改指新的 CURRENT 应用" % (
-            _row_shown(lost[0]),
-            "（另有 %d 行）" % (len(lost) - 1) if len(lost) > 1 else "",
+        text = (
+            "%s 原来有能调的方案，这次存表把这一行删了、请求里也没在 retire_solutions 列出它%s：要降这个方案就在请求里写 retire_solutions 列出这一行（没方案就是没那一行），要换方案就改指新的 CURRENT 应用"
+            % (
+                _row_shown(lost[0]),
+                "（另有 %d 行）" % (len(lost) - 1) if len(lost) > 1 else "",
+            )
         )
         _need(
             relax is not None and relax("ROUTE_TABLE_SOLUTION_LOST", text),
@@ -1955,7 +1942,6 @@ def gate_report_of(report, content):
 # still what the writer read, and read back (I21). Every writer re-reads it before and after its commit (I19, I20).
 OLD, COPYING, NEW, UNDOING = "OLD", "COPYING", "NEW", "UNDOING"
 STATES = (OLD, COPYING, NEW, UNDOING)
-STAMP = "%Y-%m-%dT%H:%M:%SZ"
 NO_RECORD = (OLD, 0, None)
 RAW = "RAW"  # R5: the mark of a first record that does not read: (RAW, 0, sha256 of its bytes)
 # I25: the fields a first store may set itself; every other field of the copy equals the old version's
@@ -2935,12 +2921,11 @@ class StorageTables:
             "会放开 GATED / CANDIDATE 的方案" % (table, clean["schema"]),
             "schema",
         )
-        _need(
-            type(expected_version) is int and expected_version == have,
-            "ROUTE_TABLE_STALE",
+        need_head(
+            expected_version,
+            have,
             "路由表刚被改过（插件里是第 %d 版，页面是第 %s 版）：载入最新版、保留你的改动后再存"
             % (have, expected_version),
-            "expected_version",
         )
         transition = supplement_transition_of(cur, clean, schema_transition)
         _need(clean["note"].strip() != "", "ROUTE_TABLE_NOTE_REQUIRED", "写一句改动说明", "note")

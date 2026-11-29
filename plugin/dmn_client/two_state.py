@@ -35,19 +35,9 @@ from dmn_client import (
     table_lifecycle,
 )
 from dmn_client.client import EngineError, json_object
+from dmn_client.core import STAMP, RouteTableError, _need, canon, digest
 from dmn_client.route_store import CONFLICT, DEFAULT_TABLE, MAX_REQUEST, UNAVAILABLE, error, run_op
-from dmn_client.route_table import (
-    COPYING,
-    OLD,
-    SCHEMA_V3,
-    STAMP,
-    RouteTableError,
-    StorageTables,
-    _need,
-    _scene_shown,
-    canon,
-    digest,
-)
+from dmn_client.route_table import COPYING, OLD, SCHEMA_V3, StorageTables, _scene_shown
 from dmn_client.storage_care import (
     CARE_OPS,
     PRUNE,
@@ -1093,28 +1083,41 @@ def _run_entry(
                 return refused
             parse_writers(writers)
             check_caller(storage, caller_app)
-            if op in SIGNED_MUTATIONS:
-                with _MUTATION_LOCK:
-                    # A signature may expire while waiting for an earlier write.
-                    who = verify(writers, parsed.get("writer"), op, sent, vstr, parsed, now())
-                    # an agent's direct save is refused for the tables of a scene; any other table it saves as any
-                    # writer does (those tables have no draft to stop at)
-                    if op != "save" or scene_save:
-                        _agent_may(who, op)
-                    guarded = SignedMutation(storage, op, table, vstr, parsed, now)
-                    try:
-                        result = _dispatch(
-                            guarded, op, table, version, body, parsed, has_writer, who, now, new_id
-                        )
-                    except RouteTableError as exc:
-                        result = error(_status(exc.code), exc.code, exc.message, exc.path)
-                    except Exception as exc:
-                        result = failed(guarded, exc)
-                    return recorded(guarded.finish(*result), who)
+        if op not in SIGNED_MUTATIONS:
+            if need:
+                who = verify(writers, parsed.get("writer"), op, sent, vstr, parsed, now())
+            return recorded(
+                _dispatch(storage, op, table, version, body, parsed, has_writer, who, now, new_id),
+                who,
+            )
+        # 2026-11-28 (外部评审 0.5.47 D2, 清单第 9 件): every write of a table (save, undo, the draft operations) runs in
+        # this process's lock, signed or not (open mode, and a signed-mode write that needs no writer): the version
+        # check a write makes (expected_version, expected_draft) and its write are then one step against any other
+        # write in this process. Separate processes still need the host to serialise them.
+        with _MUTATION_LOCK:
+            if not need:
+                return recorded(
+                    _dispatch(
+                        storage, op, table, version, body, parsed, has_writer, who, now, new_id
+                    ),
+                    who,
+                )
+            # A signature may expire while waiting for an earlier write.
             who = verify(writers, parsed.get("writer"), op, sent, vstr, parsed, now())
-        return recorded(
-            _dispatch(storage, op, table, version, body, parsed, has_writer, who, now, new_id), who
-        )
+            # an agent's direct save is refused for the tables of a scene; any other table it saves as any
+            # writer does (those tables have no draft to stop at)
+            if op != "save" or scene_save:
+                _agent_may(who, op)
+            guarded = SignedMutation(storage, op, table, vstr, parsed, now)
+            try:
+                result = _dispatch(
+                    guarded, op, table, version, body, parsed, has_writer, who, now, new_id
+                )
+            except RouteTableError as exc:
+                result = error(_status(exc.code), exc.code, exc.message, exc.path)
+            except Exception as exc:
+                result = failed(guarded, exc)
+            return recorded(guarded.finish(*result), who)
     except RouteTableError as exc:
         return error(_status(exc.code), exc.code, exc.message, exc.path)
     except (

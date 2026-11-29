@@ -29,7 +29,8 @@ import re
 import time
 
 from dmn_client import scene_id
-from dmn_client.route_table import CALLABLE, ROUTE_SCHEMAS, RouteTableError, _need, canon, digest
+from dmn_client.core import RouteTableError, _need, canon, digest, need_head
+from dmn_client.route_table import CALLABLE, ROUTE_SCHEMAS
 from dmn_client.table_names import CAPABILITY_TABLE, delivery_name, renamed, storage_name
 
 SCHEMA_CASES = "dmn-json.table-cases/v1"
@@ -1175,7 +1176,8 @@ def restore_of(tables, table, cur, clean):
     for k in range(cur["version"] - 1, max(cur["version"] - RESTORE_WINDOW, 1) - 1, -1):
         try:
             doc = tables.version(table, k)
-        except Exception:  # an unreadable version is no rollback target; the save goes on as rc1 (review, low)
+        except Exception:
+            # an unreadable version is no rollback target; the save goes on as rc1 (review, low)
             continue
         if isinstance(doc, dict) and doc.get("version") == k and _as_saved(doc) == want:
             return doc
@@ -1210,18 +1212,24 @@ def _relaxed_text(code, msg, k):
     if code == "SCENE_NOT_IN_CATALOG":
         m = re.search(r"新引入的场景号 (.+?) 不在场景与话题表（第 (\S+?) 版）里", msg)
         if m:
-            return "回滚到第 %d 版的内容，已存：这一版带回的场景号 %s 不在场景与话题表（第 %s 版）里，只报不拦（不是回滚就会拒）" % (
-                k,
-                m.group(1),
-                m.group(2),
+            return (
+                "回滚到第 %d 版的内容，已存：这一版带回的场景号 %s 不在场景与话题表（第 %s 版）里，只报不拦（不是回滚就会拒）"
+                % (
+                    k,
+                    m.group(1),
+                    m.group(2),
+                )
             )
     if code == "ROUTE_TABLE_SOLUTION_LOST":
         row = msg.split(" 原来有能调的方案", 1)[0]
         more = re.search(r"（另有 \d+ 行）", msg)
-        return "回滚到第 %d 版的内容，已存：头版上 %s 这一行能调的方案行%s回滚后没有了，只报不拦（不是回滚就会拒）" % (
-            k,
-            row,
-            "（" + more.group(0)[1:-1] + "同样）" if more else "",
+        return (
+            "回滚到第 %d 版的内容，已存：头版上 %s 这一行能调的方案行%s回滚后没有了，只报不拦（不是回滚就会拒）"
+            % (
+                k,
+                row,
+                "（" + more.group(0)[1:-1] + "同样）" if more else "",
+            )
         )
     return "回滚到第 %d 版的内容，已存，只报不拦（不是回滚就会拒）：%s" % (k, msg)
 
@@ -1251,7 +1259,8 @@ def note_retired_rows(out, keys):
             "count": len(keys),
             "examples": shown[:SHOWN],
             "message": "删了 %d 行能调的方案行（如 %s）：它们的场景号已不在场景与话题表头版里，不是活路由，只报不拦；"
-            "删后没有任何行指着的 CURRENT 方案照旧要转 CANDIDATE 或 RETIRED" % (len(keys), "、".join(shown[:SHOWN])),
+            "删后没有任何行指着的 CURRENT 方案照旧要转 CANDIDATE 或 RETIRED"
+            % (len(keys), "、".join(shown[:SHOWN])),
         }
     )
     if out.receipt is not None:
@@ -1268,7 +1277,9 @@ def relax_late(out, code, message):
         if w.get("code") == "TABLE_RESTORE":
             out.warnings[i] = _restore_warning(out)
     if out.receipt is not None:
-        out.receipt["restore"] = dict(out.receipt.get("restore") or {}, relaxed=sorted(set(out.relaxed)))
+        out.receipt["restore"] = dict(
+            out.receipt.get("restore") or {}, relaxed=sorted(set(out.relaxed))
+        )
         out.receipt["yellow"] = len(out.warnings)
     return True
 
@@ -1427,7 +1438,11 @@ def run(tables, table, cur, clean, content, sent=None, report_only=False, defer=
             "red": len(reds),
             "yellow": len(out.warnings),
             **({"contract_unchecked": unchecked} if unchecked else {}),
-            **({"restore": dict(out.restore, relaxed=sorted(set(out.relaxed)))} if out.restore else {}),
+            **(
+                {"restore": dict(out.restore, relaxed=sorted(set(out.relaxed)))}
+                if out.restore
+                else {}
+            ),
         }
     return out
 
@@ -1495,6 +1510,15 @@ def op_cases_save(tables, table, body, at):
         "插件里还没有表 %s：先存表再存用例" % table,
         "table",
     )
+    if "expected_version" in body:
+        # 2026-11-28 (清单第 9 件): optional; left out, cases_save answers as before. Sent: the head the suite was written
+        # against, checked as a save checks its own (core.need_head), in the write lock two_state holds for cases_save
+        need_head(
+            body["expected_version"],
+            head["version"],
+            "表 %s 刚被改过（插件里是第 %d 版，请求是第 %s 版）：读最新版、对它重跑用例后再存用例"
+            % (table, head["version"], body["expected_version"]),
+        )
     suite = validate_suite(body["cases"], table)
     seen = set()
     failed, ran = run_suite(suite, tables, table, head, seen)

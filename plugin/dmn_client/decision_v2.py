@@ -46,15 +46,11 @@ import unicodedata
 import rfc8785
 
 from dmn_client import capability_catalog, declarations, feel_expr, stored_tables
+from dmn_client.core import RouteTableError, canon, digest
+from dmn_client.core import _need as need
 from dmn_client.json_table import MISSING, OPS, condition, equal
-from dmn_client.route_table import (
-    CANONICAL_PATTERN,
-    NEW_MODE_PATTERN,
-    STABLE_RE,
-    RouteTableError,
-    canon,
-    digest,
-)
+from dmn_client.route_table import STABLE_RE
+from dmn_client.scene_id import CANONICAL_PATTERN, NEW_MODE_PATTERN
 from dmn_client.table_names import full_spelled, storage_name
 
 SCHEMA = stored_tables.SCHEMA_DECISION_V2
@@ -183,11 +179,6 @@ NAME_RULE = (
     "solution.<search.info|info.fact|fact.feature|feature.reality|reality.strategy>.<场景号>[.<方案段>]；"
     "不分片（不带 .<分片>），旧名 search.fact / disposal.strategy / disposal.status 只收旧写法 v1"
 )
-
-
-def need(ok, code, message, path=""):
-    if not ok:
-        raise RouteTableError(code, message, path)
 
 
 def _bad(ok, message, path):
@@ -2035,7 +2026,7 @@ def head_gate(cur, clean, *, fresh_v1=False):
     - 事实 → 特征表名头版是决策集的，可以改存成 v2 的一个决策（决策表与决策集间不改存的例外，单向）；
     - 没有头版的表名只收 v2。
     fresh_v1 只给回归用例用：当作这个名字在 0.5.41 之前已经有 v1 头版（测 v1 的存表检查本身）。"""
-    from dmn_client.route_table import _need  # noqa
+    from dmn_client.core import _need  # noqa
 
     name = clean["table"]
     if not storage_name(name).startswith(stored_tables.TABLE_SOLUTION_PREFIX):

@@ -30,8 +30,9 @@ import re
 import unicodedata
 
 from dmn_client import scene_id
+from dmn_client.core import RouteTableError, digest
 from dmn_client.json_table import MISSING, condition, equal
-from dmn_client.route_table import DATA_V4, UUID_RE, RouteTableError, digest
+from dmn_client.route_table import DATA_V4, UUID_RE
 from dmn_client.scene_spelling import scene_state
 from dmn_client.table_names import REFERENCE_RULE, delivery_name, full_spelled, storage_name
 

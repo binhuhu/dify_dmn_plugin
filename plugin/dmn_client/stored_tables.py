@@ -8,6 +8,7 @@ import re
 import rfc8785
 
 from dmn_client import capability_catalog, declarations, deployment
+from dmn_client.core import RouteTableError, _need, canon, digest
 from dmn_client.decision_executor import PROFILE
 from dmn_client.json_table import OPS, equal
 from dmn_client.route_table import (
@@ -19,12 +20,8 @@ from dmn_client.route_table import (
     TOPIC_RE,
     TRANSFER_TO,
     UUID_RE,
-    RouteTableError,
-    _need,
     _scene_keys,
     _text,
-    canon,
-    digest,
     solution_segment,
     table_name,
 )
@@ -2623,7 +2620,9 @@ def _evaluate_one(out, fmt, clean, inputs, stored, memo):
     try:
         if fmt == FORMAT_DECISION:
             # 0.5.19: the receipt sources come from the model (from_table), never from the declaration
-            out["result"] = evaluate_decision_table(clean, inputs, model_sources(clean["model"]), memo=memo)
+            out["result"] = evaluate_decision_table(
+                clean, inputs, model_sources(clean["model"]), memo=memo
+            )
         elif fmt == FORMAT_DECISION_SET:
             sources = {key: model_sources(m["model"]) for key, m in clean["models"].items()}
             # a set read from storage hands its own source to the models that read one another; a trial has none

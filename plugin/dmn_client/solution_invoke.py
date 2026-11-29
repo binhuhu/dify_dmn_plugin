@@ -1,11 +1,11 @@
 """Solution invoke."""
 
 from dmn_client.client import EngineError, json_object
+from dmn_client.core import RouteTableError
 from dmn_client.route_table import (
     CALLABLE,
     ROUTE_SCHEMAS,
     UUID_RE,
-    RouteTableError,
     content_sha256,
     solution_entry,
     validate_doc,

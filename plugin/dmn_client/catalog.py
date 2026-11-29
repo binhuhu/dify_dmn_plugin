@@ -24,7 +24,8 @@ key of the answer is 提议，待项目维护者确认.
 import re
 
 from dmn_client import alias_reads, scene_id
-from dmn_client.route_table import RouteTableError, StorageTables, digest
+from dmn_client.core import RouteTableError, _need, digest
+from dmn_client.route_table import StorageTables
 from dmn_client.stored_tables import (
     FORMAT_SCENE_TOPIC,
     SCENE_TOPIC_TABLES,
@@ -52,11 +53,6 @@ SCENE_KEYS = ("scene_id", "name", "domain", "status", "definition")
 SCENE_DOMAIN_KEYS = ("l1", "l2")
 # a version the version parameter names: a positive integer in ASCII digits, at most 9 of them
 VERSION_RE = re.compile(r"[1-9][0-9]{0,8}")
-
-
-def _need(ok, code, message, path=""):
-    if not ok:
-        raise RouteTableError(code, message, path)
 
 
 def _parts(body):

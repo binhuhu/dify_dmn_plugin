@@ -4,16 +4,8 @@ import json
 
 from dmn_client import alias_reads, declarations, save_gate, scene_id
 from dmn_client.client import EngineError, json_object, strict_json_loads
-from dmn_client.route_table import (
-    ROUTE_SCHEMAS,
-    STAMP,
-    UUID_RE,
-    RouteTableError,
-    StorageTables,
-    canon,
-    table_name,
-    validate_doc,
-)
+from dmn_client.core import STAMP, RouteTableError, canon
+from dmn_client.route_table import ROUTE_SCHEMAS, UUID_RE, StorageTables, table_name, validate_doc
 from dmn_client.scene_spelling import respell, table_spelling
 from dmn_client.stored_tables import (
     KEYS,

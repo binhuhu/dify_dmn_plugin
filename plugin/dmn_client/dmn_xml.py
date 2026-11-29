@@ -46,9 +46,10 @@ from xml.sax.saxutils import escape, quoteattr
 import rfc8785
 
 from dmn_client import feel_cells, stored_tables
+from dmn_client.core import RouteTableError
 from dmn_client.decision_executor import PROFILE
 from dmn_client.feel_cells import FeelError
-from dmn_client.route_table import STABLE_RE, RouteTableError
+from dmn_client.route_table import STABLE_RE
 
 NAMESPACES = {
     "1.2": "http://www.omg.org/spec/DMN/20180521/MODEL/",
@@ -988,7 +989,7 @@ def _content_line(got):
     the same for every table), on what came back — the document (v2), the models (a set) or the model with its
     reference; a save adds a few names to it, and still refuses a table over the line."""
     from dmn_client.route_store import MAX_BODY  # noqa
-    from dmn_client.route_table import canon  # noqa
+    from dmn_client.core import canon  # noqa
 
     line = MAX_BODY
     if got.get("document") is not None:

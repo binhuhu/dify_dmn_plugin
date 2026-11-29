@@ -38,6 +38,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
 from dmn_client import decision_v2, feel_cells, stored_tables
+from dmn_client.core import RouteTableError
 from dmn_client.dmn_xml import (
     EXTENSION_NAMESPACE,
     NCNAME_RE,
@@ -57,7 +58,6 @@ from dmn_client.dmn_xml import (
     rule_descriptions,
 )
 from dmn_client.feel_cells import FeelError
-from dmn_client.route_table import RouteTableError
 
 META_TAG = "decision"  # <dj:decision>（v1 是 <dj:model>）
 ANY = "Any"

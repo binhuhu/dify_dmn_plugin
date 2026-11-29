@@ -15,7 +15,7 @@
 import json
 from datetime import datetime, timezone
 
-from dmn_client.route_table import RouteTableError
+from dmn_client.core import _need
 
 SCHEMA = "dmn-json.plugin-setting/v1"
 READ_SCHEMA = "dmn-json.plugin-settings/v1"
@@ -34,11 +34,6 @@ WRITE_KEYS = ("name", "value", "note")
 MAX_NOTE = 200
 MAX_HISTORY = 50
 V1_STOPPED = "STORED_TABLE_V1_STOPPED"
-
-
-def _need(ok, code, message, path=""):
-    if not ok:
-        raise RouteTableError(code, message, path)
 
 
 def key(name):

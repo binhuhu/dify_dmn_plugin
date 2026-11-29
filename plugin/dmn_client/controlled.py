@@ -24,7 +24,7 @@ from pathlib import Path
 
 import rfc8785
 
-from dmn_client.route_table import STAMP, RouteTableError, _need
+from dmn_client.core import STAMP, RouteTableError, _need
 from dmn_client.table_names import FULL_PREFIX, delivery_name, storage_name
 
 CONFIG = Path(__file__).with_name("controlled_tables.json")

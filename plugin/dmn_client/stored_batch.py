@@ -18,7 +18,7 @@ evaluation as soon as the receipts so far cross it, instead of first evaluating 
 
 import json
 
-from dmn_client.route_table import RouteTableError, _need
+from dmn_client.core import RouteTableError, _need
 from dmn_client.stored_tables import SOURCE_STORAGE, _echo, delivery_name, evaluate_stored_many
 
 BATCH_SCHEMA = "dmn-json.stored-table-batch-result/v1"

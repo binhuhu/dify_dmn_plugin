@@ -13,7 +13,7 @@ from dmn_client import capability_catalog as CC
 from dmn_client import declarations as D
 from dmn_client import route_table as R
 from dmn_client import stored_tables as S
-from dmn_client.route_table import canon, digest
+from dmn_client.core import canon, digest
 from dmn_client.table_names import STANDARD, full_name
 
 SCHEMA = "dmn-json.vocabulary/v1"
@@ -32,7 +32,9 @@ REQUEST_KEYS = (
     # 0.5.46 (DMN 2.0.97 §五 ROUTE, 协调 11-25): the solution rows a save takes down on purpose (scene · type · phase)
     "retire_solutions",
 )
-REQUEST_KEYS_0538 = REQUEST_KEYS[:5]  # what op=vocabulary names (it answers 0.5.38's document byte for byte)
+REQUEST_KEYS_0538 = REQUEST_KEYS[
+    :5
+]  # what op=vocabulary names (it answers 0.5.38's document byte for byte)
 # fields the plugin writes into a stored version: an editor that loads a version, edits it and sends it back carries
 # them; they are ignored, as before, not unknown
 OWN_FIELDS = (

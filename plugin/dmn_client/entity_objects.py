@@ -13,7 +13,7 @@ A missing capability table or scene-topic table leaves those two checks out (the
 """
 
 from dmn_client import chain_limits
-from dmn_client.route_table import RouteTableError
+from dmn_client.core import RouteTableError
 from dmn_client.scene_id import canonical
 from dmn_client.stored_tables import ISSUE_TYPES
 
