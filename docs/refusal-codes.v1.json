@@ -11,7 +11,7 @@
     "存表与读表"
    ],
    "http_status": [],
-   "meaning": "{'from': c}",
+   "meaning": "别名表里同一个场景号有不止一条 RESOLVE 行（不带话：只回码与 detail，键 from）",
    "tested": false
   },
   {
@@ -23,7 +23,7 @@
     "存表与读表"
    ],
    "http_status": [],
-   "meaning": "{'schema': m.get('schema') if isinstance(m, dict) else None}",
+   "meaning": "别名表不是 scene-id-alias/v1 写法，或某行的 to 不是非空的字符串列表（不带话：只回码与 detail，键 schema 或 from、reason）",
    "tested": false
   },
   {
@@ -37,7 +37,7 @@
    "http_status": [
     400
    ],
-   "meaning": "q",
+   "meaning": "关联要求形状或值域不符合 J-1",
    "tested": true
   },
   {
@@ -51,7 +51,7 @@
    "http_status": [
     400
    ],
-   "meaning": "p",
+   "meaning": "关联要求形状或值域不符合 J-1",
    "tested": true
   },
   {
@@ -79,7 +79,7 @@
    "http_status": [
     400
    ],
-   "meaning": "path",
+   "meaning": "关联要求形状或值域不符合 J-1",
    "tested": true
   },
   {
@@ -107,7 +107,7 @@
    "http_status": [
     400
    ],
-   "meaning": "path",
+   "meaning": "关联要求形状或值域不符合 J-1",
    "tested": true
   },
   {
@@ -134,7 +134,7 @@
     "存表与读表"
    ],
    "http_status": [],
-   "meaning": "message",
+   "meaning": "（话随格而变；例）候选筛选格只有 states / window / order / limit / recommend 五样，都可选",
    "tested": true
   },
   {
@@ -373,7 +373,7 @@
     "存表与读表"
    ],
    "http_status": [],
-   "meaning": "message",
+   "meaning": "（话随格而变；例）issue_type_objects 的键只能是问题类型 COMPLAINT / CONSULT / FEEDBACK",
    "tested": true
   },
   {
@@ -741,7 +741,7 @@
     "求值与执行"
    ],
    "http_status": [],
-   "meaning": "message",
+   "meaning": "（话随写错的地方而变）json-table-v1 决策表的写法不对",
    "tested": false
   },
   {
@@ -1465,7 +1465,9 @@
   {
    "code": "ROUTE_TABLE_STALE",
    "emitted_by": [
+    "core.py",
     "route_table.py",
+    "save_gate.py",
     "storage_care.py",
     "table_lifecycle.py"
    ],
@@ -1513,7 +1515,7 @@
    "http_status": [
     400
    ],
-   "meaning": "text",
+   "meaning": "路由表只写方案行（DMN 2.0.94）：资源、转接去向退役，头版里有的可以留、可以删，不能新加；没方案就是没那一行，承接交资源去向表配；要降能调的方案，删掉那一行并在请求里写 retire_solutions 列出它",
    "tested": true
   },
   {
@@ -1679,7 +1681,7 @@
    "http_status": [
     400
    ],
-   "meaning": "message",
+   "meaning": "（话随写错的地方而变；例）整包里每条规则的每一组条件都要带 scene_id = 这个场景：整包只动这个场景的行",
    "tested": true
   },
   {
@@ -1816,7 +1818,7 @@
     "存表与读表"
    ],
    "http_status": [],
-   "meaning": "{'type': _json_type(data)}",
+   "meaning": "场景号对照表不是对象、也不是 [键, 值] 对的列表，或键不是字符串（不带话：只回码与 detail，键 type 或 reason）",
    "tested": false
   },
   {
@@ -1859,7 +1861,7 @@
    "http_status": [
     400
    ],
-   "meaning": "message",
+   "meaning": "（话随写错的地方而变；例）rows = 一行一个场景，1–1024 行",
    "tested": true
   },
   {
@@ -2302,7 +2304,7 @@
    "http_status": [
     400
    ],
-   "meaning": "message",
+   "meaning": "标准名还没有存过、旧名下已有版本：先把旧名当前内容原样存成标准名第 1 版（schema、内容摘要不变），再在标准名下改",
    "tested": true
   },
   {
@@ -2837,7 +2839,7 @@
    "http_status": [
     400
    ],
-   "meaning": "message",
+   "meaning": "（话随写错的地方而变；例）cases_save 要带 cases",
    "tested": true
   },
   {
@@ -2851,7 +2853,7 @@
    "http_status": [
     400
    ],
-   "meaning": "save_gate.failure_text(std, failed)",
+   "meaning": "<表> 这一版没存：n 条随表用例过不了——用例 <号>：<路径> 期望 <值>，这一版得到 <值>。确实要改，就在这次存表里带上改好期望的用例 cases（op=cases_check 会给一份照新结果改好的）；不是有意的，检查改到的那几行",
    "tested": true
   },
   {
@@ -2931,7 +2933,7 @@
     "存表与读表"
    ],
    "http_status": [],
-   "meaning": "message",
+   "meaning": "（话随写错的地方而变；例）表名格式不对",
    "tested": true
   },
   {
