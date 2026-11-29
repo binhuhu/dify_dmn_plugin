@@ -1,0 +1,7 @@
+{
+ "schema": "dmn-json.no-impact-accepted/v1",
+ "release": "0.5.48-rc1",
+ "old_tree": "44c8530",
+ "note": "0.5.48-rc1 对现网 0.5.47-rc1（包 b266117a 由 git archive 44c8530 打出，Dify 标识 …@f81b5b5b，11-27 20:02 起现网装的那一版）的全链路无影响闸已认差异清单，随版本提交；scripts/no-impact-verdict.py 照它出结论：每一处差异都在这里、这里每一条都出现了才绿，清单外任何差异与过时的条目都红（协调 11-26 05:06）。本版没有有意改回答的一格：并发改动只在同一进程同时到两个写时才显出来（闸是一条一条串着跑的），route_table_store 的说明文字（llm_description / body_json 说明）不进闸的回答，拒码登记意思是文档，所以清单是空的。",
+ "accepted": []
+}
