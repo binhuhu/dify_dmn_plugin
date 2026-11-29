@@ -26,7 +26,10 @@ def h(text):
 
 OLD = {"A:one": h("a1"), "B:op:vocabulary": h("v-old"), "C:three": h("c3")}
 NEW = {"A:one": h("a1"), "B:op:vocabulary": h("v-new"), "C:three": h("c3")}
-SEED = {"seeds": {"live": {"k1": "x"}, "empty": {}}, "report": {"live": [{"table": "t1", "head_version": 1}]}}
+SEED = {
+    "seeds": {"live": {"k1": "x"}, "empty": {}},
+    "report": {"live": [{"table": "t1", "head_version": 1}]},
+}
 
 
 def entry(**kw):
@@ -43,26 +46,49 @@ def entry(**kw):
 
 
 def accepted(entries, **kw):
-    doc = {"schema": "dmn-json.no-impact-accepted/v1", "release": "0.0.0-test", "old_tree": "bf7ff2f", "accepted": entries}
+    doc = {
+        "schema": "dmn-json.no-impact-accepted/v1",
+        "release": "0.0.0-test",
+        "old_tree": "bf7ff2f",
+        "accepted": entries,
+    }
     doc.update(kw)
     return doc
 
 
-def write_result(d, old=None, new=None, seed_old=None, seed_new=None, different=None, tree="老树 bf7ff2f · 新树 1234567"):
+def write_result(
+    d,
+    old=None,
+    new=None,
+    seed_old=None,
+    seed_new=None,
+    different=None,
+    tree="老树 bf7ff2f · 新树 1234567",
+):
     old, new = OLD if old is None else old, NEW if new is None else new
     d.mkdir(parents=True, exist_ok=True)
     (d / "树.txt").write_text(tree + "\n", encoding="utf-8")
     for name, cases in (("old.jsonl", old), ("new.jsonl", new)):
         (d / name).write_text(
-            "".join(json.dumps({"id": k, "sha256": v, "len": 1}) + "\n" for k, v in cases.items()), encoding="utf-8"
+            "".join(json.dumps({"id": k, "sha256": v, "len": 1}) + "\n" for k, v in cases.items()),
+            encoding="utf-8",
         )
     diff = [k for k in old if k in new and old[k] != new[k]]
     (d / "compare.json").write_text(
-        json.dumps({"different": len(diff) if different is None else different, "diffs": [{"id": k} for k in diff]}),
+        json.dumps(
+            {
+                "different": len(diff) if different is None else different,
+                "diffs": [{"id": k} for k in diff],
+            }
+        ),
         encoding="utf-8",
     )
-    (d / "seed_old.json").write_text(json.dumps(SEED if seed_old is None else seed_old), encoding="utf-8")
-    (d / "seed_new.json").write_text(json.dumps(SEED if seed_new is None else seed_new), encoding="utf-8")
+    (d / "seed_old.json").write_text(
+        json.dumps(SEED if seed_old is None else seed_old), encoding="utf-8"
+    )
+    (d / "seed_new.json").write_text(
+        json.dumps(SEED if seed_new is None else seed_new), encoding="utf-8"
+    )
     return d
 
 
@@ -117,7 +143,12 @@ def test_no_difference_and_an_empty_list_is_green(tmp_path):
 
 @pytest.mark.parametrize(
     "change",
-    [{"new_sha256": h("v-other")}, {"old_sha256": h("v-other")}, {"id": "B:op:v2_vocabulary"}, {"kind": "seed", "set": "live", "key": "B:op:vocabulary"}],
+    [
+        {"new_sha256": h("v-other")},
+        {"old_sha256": h("v-other")},
+        {"id": "B:op:v2_vocabulary"},
+        {"kind": "seed", "set": "live", "key": "B:op:vocabulary"},
+    ],
 )
 def test_an_entry_off_by_one_part_is_not_the_difference(tmp_path, change):
     e = entry(**change)
@@ -172,7 +203,9 @@ def test_a_seed_report_difference_is_red_unless_listed(tmp_path):
     seed_new = deepcopy(SEED)
     seed_new["report"]["live"][0]["head_version"] = 2
     rc, got, _ = verdict(tmp_path / "a", accepted([entry()]), seed_new=seed_new)
-    assert rc == 1 and [(r["kind"], r["at"]) for r in got["unlisted"]] == [("seed_report", ["live", "t1"])]
+    assert rc == 1 and [(r["kind"], r["at"]) for r in got["unlisted"]] == [
+        ("seed_report", ["live", "t1"])
+    ]
     row = got["unlisted"][0]
     listed = {
         "kind": "seed_report",
@@ -229,7 +262,11 @@ def test_a_list_in_another_writing_is_an_input_error(tmp_path, doc):
 def test_a_list_for_another_old_tree_is_an_input_error(tmp_path):
     rc, _, out = verdict(tmp_path, accepted([entry()]), tree="老树 1111111 · 新树 1234567")
     assert rc == 2 and "清单是对老树 bf7ff2f 认的" in out
-    rc, got, _ = verdict(tmp_path / "b", accepted([entry()], old_tree="bf7ff2f0123"), tree="老树 bf7ff2f · 新树 1234567")
+    rc, got, _ = verdict(
+        tmp_path / "b",
+        accepted([entry()], old_tree="bf7ff2f0123"),
+        tree="老树 bf7ff2f · 新树 1234567",
+    )
     assert rc == 0, got
 
 
@@ -238,9 +275,13 @@ def test_a_result_dir_the_gate_did_not_finish_is_an_input_error(tmp_path):
     (d / "compare.json").unlink()
     lp = tmp_path / "accepted.json"
     lp.write_text(json.dumps(accepted([entry()])), encoding="utf-8")
-    r = subprocess.run([sys.executable, "-B", str(VERDICT), str(d), "--accepted", str(lp)], capture_output=True)
+    r = subprocess.run(
+        [sys.executable, "-B", str(VERDICT), str(d), "--accepted", str(lp)], capture_output=True
+    )
     assert r.returncode == 2
-    rc, got, _ = verdict(tmp_path / "b", accepted([entry()]), different=2)  # compare.json counts another number
+    rc, got, _ = verdict(
+        tmp_path / "b", accepted([entry()]), different=2
+    )  # compare.json counts another number
     assert rc == 2 and got is None
 
 
@@ -266,7 +307,15 @@ def run_wrapper(tmp_path, doc, rc=1, out_exists=False, **result):
         (out / "old.txt").write_text("x")
     env = dict(os.environ, FAKE_SRC=str(src), FAKE_RC=str(rc), VERDICT_PY=sys.executable)
     r = subprocess.run(
-        ["bash", str(WRAPPER), str(gate), str(tmp_path / "old"), str(tmp_path / "new"), str(out), str(lp)],
+        [
+            "bash",
+            str(WRAPPER),
+            str(gate),
+            str(tmp_path / "old"),
+            str(tmp_path / "new"),
+            str(out),
+            str(lp),
+        ],
         capture_output=True,
         env=env,
     )
@@ -301,9 +350,24 @@ def test_the_release_list_is_in_the_writing_and_every_entry_names_its_source():
     mod = __import__("importlib.util").util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     doc, entries = mod.load_accepted(str(RELEASE_LIST))
-    assert doc["release"] == "0.5.47-rc1" and doc["old_tree"] == "03fc395"  # 现网 0.5.46-rc2（11-27 起）
+    assert (
+        doc["release"] == "0.5.47-rc1" and doc["old_tree"] == "03fc395"
+    )  # 现网 0.5.46-rc2（11-27 起）
     assert [e["ident"] for e in entries] == [("case", "B:op:vocabulary")]
     raw = json.loads(RELEASE_LIST.read_text(encoding="utf-8"))["accepted"][0]
     assert {s["type"] for s in raw["source"]} >= {"bus", "commit"}
     assert any(s["ref"].startswith("20261126-0359") for s in raw["source"])
     assert "2547c190" in raw["what"] and "f8c8c2b0" in raw["what"]
+
+
+def test_the_0548_list_is_against_the_live_0547_rc1_source_and_admits_nothing():
+    """docs/releases/v0.5.48.no-impact-accepted.json: old tree = 44c8530 (the source the live 0.5.47-rc1 package was
+    archived from); 0.5.48-rc1 meant to change no answer, so the list is empty and any difference the gate finds is red."""
+    spec = __import__("importlib.util").util.spec_from_file_location("no_impact_verdict", VERDICT)
+    mod = __import__("importlib.util").util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    doc, entries = mod.load_accepted(str(RELEASE_LIST.with_name("v0.5.48.no-impact-accepted.json")))
+    assert (
+        doc["release"] == "0.5.48-rc1" and doc["old_tree"] == "44c8530"
+    )  # 现网 0.5.47-rc1（11-27 20:02 起）
+    assert entries == []

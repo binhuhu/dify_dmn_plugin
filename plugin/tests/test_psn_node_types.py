@@ -1093,7 +1093,10 @@ def test_an_untyped_structure_on_the_list_is_judged_by_the_list_and_a_new_node_m
     undeclared = sorted(n["node_key"] for n in nodes_of(s) if n["node_key"] != "entry")
     listed = {
         "code_stock": {"max": 0, "nodes": []},
-        "没声明类型的节点": {"max": len(undeclared), "nodes": [{"node_key": k} for k in undeclared]},
+        "没声明类型的节点": {
+            "max": len(undeclared),
+            "nodes": [{"node_key": k} for k in undeclared],
+        },
     }
     report = run(s, g, strict=True, stock_list=_stock_list(listed))
     assert report["stock_source"] == "list"
@@ -1106,7 +1109,12 @@ def test_an_untyped_structure_on_the_list_is_judged_by_the_list_and_a_new_node_m
     g["nodes"].append(
         {
             "id": "extra",
-            "data": dict(DMN, tool_name="evaluate_stored_table", title="F1.S1.N5 · 新加的判", desc=f"psn:{KEY}/F1.S1.N5"),
+            "data": dict(
+                DMN,
+                tool_name="evaluate_stored_table",
+                title="F1.S1.N5 · 新加的判",
+                desc=f"psn:{KEY}/F1.S1.N5",
+            ),
         }
     )
     report = run(s, g, stock_list=_stock_list(listed))
@@ -1410,7 +1418,9 @@ def test_a_table_name_the_graph_does_not_show_is_unverified_declared_read(value)
     event it cannot hide."""
     s, g = typed_structure(), graph()
     node(g, "cat_read")["data"]["tool_parameters"]["table"] = deepcopy(value)
-    assert of(run(s, g), "cat_read") == [("NODE_TYPE_UNVERIFIED", "cat_read", "UNVERIFIED", None, False)]
+    assert of(run(s, g), "cat_read") == [
+        ("NODE_TYPE_UNVERIFIED", "cat_read", "UNVERIFIED", None, False)
+    ]
     retype(s, g, "cat_read", "EVENT")
     assert [x[0] for x in of(run(s, g), "cat_read")] == ["NODE_TYPE_MISMATCH"]
 
@@ -1429,7 +1439,9 @@ def test_an_op_the_graph_does_not_show_is_unverified_declared_read(value):
     data = _scene_catalog_read()
     data["tool_parameters"]["op"] = deepcopy(value)
     retype(s, g, "cat_read", "READ", data)
-    assert of(run(s, g), "cat_read") == [("NODE_TYPE_UNVERIFIED", "cat_read", "UNVERIFIED", None, False)]
+    assert of(run(s, g), "cat_read") == [
+        ("NODE_TYPE_UNVERIFIED", "cat_read", "UNVERIFIED", None, False)
+    ]
     retype(s, g, "cat_read", "DECIDE")
     assert of(run(s, g), "cat_read") == [
         ("NODE_TYPE_MISMATCH", "cat_read", "FAIL", "DECIDE_OUTSIDE_PLUGIN", False)
@@ -1442,14 +1454,19 @@ def test_an_evaluated_table_the_graph_does_not_show_decides_and_is_unverified_de
     原值 → 事实 / 事实 → 特征 table (READ, the solution template) cannot be told, so declared READ it is 核不了."""
     s, g = typed_structure(), graph()
     data = dict(DMN, tool_name="evaluate_stored_table", tool_parameters={"table": deepcopy(value)})
-    node(g, "pick")["data"] = dict(data, title=node(g, "pick")["data"]["title"], desc=node(g, "pick")["data"]["desc"])
+    node(g, "pick")["data"] = dict(
+        data, title=node(g, "pick")["data"]["title"], desc=node(g, "pick")["data"]["desc"]
+    )
     assert of(run(s, g), "pick") == []
     retype(s, g, "pick", "READ")
     assert of(run(s, g), "pick") == [("NODE_TYPE_UNVERIFIED", "pick", "UNVERIFIED", None, False)]
     retype(s, g, "pick", "EVENT")
     assert [x[0] for x in of(run(s, g), "pick")] == ["NODE_TYPE_MISMATCH"]
     # a constant 原值 → 事实 table is a read, as before
-    node(g, "pick")["data"]["tool_parameters"]["table"] = {"type": "mixed", "value": "solution.info.fact.M_P_01_01_01"}
+    node(g, "pick")["data"]["tool_parameters"]["table"] = {
+        "type": "mixed",
+        "value": "solution.info.fact.M_P_01_01_01",
+    }
     retype(s, g, "pick", "READ")
     assert of(run(s, g), "pick") == []
 
@@ -1467,7 +1484,11 @@ def test_an_evaluated_table_the_graph_does_not_show_decides_and_is_unverified_de
 )
 def test_a_templated_evaluated_table_is_judged_by_what_its_start_shows(value, read):
     s, g = typed_structure(), graph()
-    data = dict(DMN, tool_name="evaluate_stored_table", tool_parameters={"table": {"type": "mixed", "value": value}})
+    data = dict(
+        DMN,
+        tool_name="evaluate_stored_table",
+        tool_parameters={"table": {"type": "mixed", "value": value}},
+    )
     retype(s, g, "pick", "READ", data)
     got = of(run(s, g), "pick")
     if read is None:

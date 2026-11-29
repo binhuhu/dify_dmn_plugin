@@ -1,4 +1,5 @@
-"""Synthetic OPEN-mode risk characterization, not a claim of serialization or replay safety."""
+"""Synthetic OPEN-mode risk characterization. Since 2026-11-28 OPEN writes are serialised within one process (the write
+lock); across the host's processes they are not, and nothing here claims replay safety."""
 
 import json
 import threading
@@ -109,26 +110,28 @@ def test_every_five_name_and_alias_rejects_other_apps_before_mutation(table, op)
     assert st.data == {}
 
 
-@pytest.mark.parametrize("op", ["draft_save", "save"])
-def test_known_limit_concurrent_open_writers_can_both_succeed_and_overwrite(op):
-    """Both pass the same optimistic precondition; OPEN has no process mutation lock."""
-    barrier = threading.Barrier(2)
-    release_b = threading.Event()
+class RacingStorage(FakeStorage):
+    """A's write of its target key pauses until released; B's goes straight through."""
 
-    class RacingStorage(FakeStorage):
-        armed = False
+    def __init__(self, op):
+        super().__init__()
+        self.op, self.armed = op, False
+        self.a_writing, self.release_a = threading.Event(), threading.Event()
 
-        def set(self, key, value):
-            target = key == draft_key(T) if op == "draft_save" else ":s:" in key
-            if self.armed and target:
-                payload = json.loads(value)
-                note = payload["body"]["note"] if op == "draft_save" else payload["note"]
-                barrier.wait(timeout=10)
-                if note == "B":
-                    assert release_b.wait(timeout=10)
-            super().set(key, value)
+    def set(self, key, value):
+        target = key == draft_key(T) if self.op == "draft_save" else ":s:" in key
+        if self.armed and target:
+            payload = json.loads(value)
+            note = payload["body"]["note"] if self.op == "draft_save" else payload["note"]
+            if note == "A":
+                self.a_writing.set()
+                assert self.release_a.wait(timeout=10)
+        super().set(key, value)
 
-    st = live(RacingStorage())
+
+def _race(op):
+    """A pauses inside its write; B starts. (B finished while A was paused, A's answer, B's answer, storage)."""
+    st = live(RacingStorage(op))
     st.armed = True
 
     def write(note):
@@ -138,17 +141,48 @@ def test_known_limit_concurrent_open_writers_can_both_succeed_and_overwrite(op):
         return entry(st, op, body)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        a, b = pool.submit(in_config(write), "A"), pool.submit(in_config(write), "B")
+        a = pool.submit(in_config(write), "A")
+        assert st.a_writing.wait(10)
+        b = pool.submit(in_config(write), "B")
         try:
-            result_a = a.result(timeout=15)
-        finally:
-            release_b.set()
-        result_b = b.result(timeout=15)
+            b.result(timeout=0.5)
+            early = True
+        except Exception:
+            early = False
+        st.release_a.set()
+        return early, a.result(timeout=15), b.result(timeout=15), st
+
+
+STALE = {"save": "ROUTE_TABLE_STALE", "draft_save": "STORED_TABLE_DRAFT_STALE"}
+
+
+@pytest.mark.parametrize("op", ["draft_save", "save"])
+def test_concurrent_open_writers_in_one_process_one_takes_effect_the_other_is_stale(op):
+    """2026-11-28 (外部评审 0.5.47 D2, 清单第 9 件): OPEN writes run in this process's write lock. Until then both passed
+    the same optimistic precondition and B overwrote A (this test pinned that as a known limit)."""
+    early, result_a, result_b, st = _race(op)
+    assert not early  # B waited for A's write
+    assert result_a[0] == 200, result_a
+    assert result_b[0] == 409 and result_b[1]["error"]["code"] == STALE[op], result_b
+    if op == "draft_save":
+        assert StorageTables(st)._read(draft_key(T))["body"]["note"] == "A"
+    else:
+        assert StorageTables(st).load(T)["note"] == "A"
+        assert StorageTables(st).load(T)["version"] == 2
+
+
+@pytest.mark.usefixtures("separate_processes")
+@pytest.mark.parametrize("op", ["draft_save", "save"])
+def test_known_limit_open_writers_in_separate_processes_can_both_succeed_and_overwrite(op):
+    """The lock is per process: two worker processes of the host still both pass the same precondition and the later
+    write lands over the earlier (no CAS in plugin storage; the host has to serialise them)."""
+    early, result_a, result_b, st = _race(op)
+    assert early  # B did not wait
     assert result_a[0] == result_b[0] == 200, (result_a, result_b)
     if op == "draft_save":
-        assert StorageTables(st)._read(draft_key(T))["body"]["note"] == "B"
+        assert StorageTables(st)._read(draft_key(T))["body"]["note"] == "A"
     else:
-        assert StorageTables(st).load(T)["note"] == "B"
+        assert StorageTables(st).load(T)["note"] == "A"
         assert StorageTables(st).load(T)["version"] == 2
 
 

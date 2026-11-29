@@ -346,6 +346,7 @@ def test_a_version_without_a_readable_time_is_never_deleted():
     assert all("off_chain" not in h for h in call(s, "history")[1]["versions"])
 
 
+@pytest.mark.usefixtures("separate_processes")  # two writers stand in for two host processes
 def test_a_save_answered_not_in_effect_whose_head_landed_leaves_nothing_to_clean_away():
     """A checks that version 2 is free and pauses; B saves version 2 and pauses before its head; A writes version 2
     and the head and is answered 200; B writes the head and, reading version 2 back as A's, is answered "did not take

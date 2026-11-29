@@ -29,6 +29,33 @@ def v1_heads_before_0541(monkeypatch):
 
 
 @pytest.fixture
+def separate_processes(monkeypatch):
+    """2026-11-28 (清单第 9 件): every write of a table runs in this process's write lock (two_state._MUTATION_LOCK), so two
+    threads of one test no longer interleave their writes. A test that stands two threads in for two worker processes of
+    the host (each its own storage object over the same data: what the plugin still cannot make atomic) takes this
+    fixture: each thread then holds a lock of its own, as each process does."""
+    import threading
+
+    from dmn_client import two_state
+
+    mine = threading.local()
+
+    class PerThread:
+        def _lock(self):
+            if not hasattr(mine, "lock"):
+                mine.lock = threading.RLock()
+            return mine.lock
+
+        def __enter__(self):
+            return self._lock().__enter__()
+
+        def __exit__(self, *exc):
+            return self._lock().__exit__(*exc)
+
+    monkeypatch.setattr(two_state, "_MUTATION_LOCK", PerThread())
+
+
+@pytest.fixture
 def live_owners():
     """Files that read the live table snapshots (outside git, tests/real_fixtures.py): the owners of target. and triage.
     are the live apps those tables carry; the maintenance app stays the invented one."""

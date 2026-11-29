@@ -256,6 +256,7 @@ def test_a_signed_save_numbers_past_the_same_way():
     assert status == 200 and out["version"] == 4 and out["skipped_versions"][0]["version"] == 3, out
 
 
+@pytest.mark.usefixtures("separate_processes")  # two writers stand in for two host processes
 def test_two_saves_numbering_past_at_once_meet_at_the_same_number_like_any_two_saves():
     """Both read head 2 and pass version 3; both find version 4 free. As with any two saves of one table at once,
     one write lands over the other; nothing is lost from storage (both copies by save id stay) and the table goes on."""
@@ -685,6 +686,7 @@ def test_history_and_clean_up_read_no_version_more_than_before_on_an_ordinary_ta
     assert max(v for k, v in counting.gets.items() if ":v" in k) == 1, counting.gets
 
 
+@pytest.mark.usefixtures("separate_processes")  # two writers stand in for two host processes
 def test_a_save_that_loses_the_read_back_after_numbering_past_says_what_it_passed():
     """X and Y both pass C and find version 4 free; Y writes version 4 and waits before its head; X writes version 4,
     the head and reads both back (200); Y writes the head and reads version 4 back as X's: final state unconfirmed."""

@@ -70,7 +70,11 @@ SET = "triage.mech_set"
 
 def reads(tables):
     """The three readers as the tools hand them on."""
-    return {"load": tables.load, "load_version": tables.version, "find_content": tables.find_content}
+    return {
+        "load": tables.load,
+        "load_version": tables.version,
+        "find_content": tables.find_content,
+    }
 
 
 def single_json(table, fmt, item, **kw):
@@ -143,7 +147,12 @@ SUPPLEMENT_ITEMS = [
 
 
 def case_supplement():
-    return "supplement.requirements", FORMAT_SUPPLEMENT, SUPPLEMENT_ITEMS, reads(store(supplement_doc()))
+    return (
+        "supplement.requirements",
+        FORMAT_SUPPLEMENT,
+        SUPPLEMENT_ITEMS,
+        reads(store(supplement_doc())),
+    )
 
 
 def _supplement_v2_storage():
@@ -155,7 +164,11 @@ def _supplement_v2_storage():
 
 
 def _supplement_v2_items(raw):
-    return [{"scene_id": s} for s in raw["scenes"]] + [{"scene_id": "P_99_99_99"}, {"x": 1}] + BAD_INPUTS
+    return (
+        [{"scene_id": s} for s in raw["scenes"]]
+        + [{"scene_id": "P_99_99_99"}, {"x": 1}]
+        + BAD_INPUTS
+    )
 
 
 def case_supplement_v2():
@@ -231,7 +244,12 @@ def case_capability_read_as():
 
 
 def case_capability_standard_name():
-    return "support." + TABLE_CAPABILITY, FORMAT_CAPABILITY, CAPABILITY_ITEMS, reads(_capability_both_names())
+    return (
+        "support." + TABLE_CAPABILITY,
+        FORMAT_CAPABILITY,
+        CAPABILITY_ITEMS,
+        reads(_capability_both_names()),
+    )
 
 
 def case_alias_of():
@@ -265,7 +283,11 @@ def case_decision_v2_strategy():
         "feature": chain["feature"],
         "reality": chain["reality"],
     }
-    items = [{"parameters": good}, {"parameters": dict(good, reality=chain["info"])}, {"parameters": {}}]
+    items = [
+        {"parameters": good},
+        {"parameters": dict(good, reality=chain["info"])},
+        {"parameters": {}},
+    ]
     return F.STRATEGY, FORMAT_DECISION_V2, items, reads(StorageTables(s))
 
 
@@ -286,7 +308,9 @@ def case_inline_set():
 def case_stored_set_by_lambda():
     """A set stored before in_set, loaded as an earlier plugin left it (version, saved_at) - the decision-set sources."""
     doc = dict(
-        set_doc(models={"base": flag_model("a"), "top": reader()}), version=4, saved_at="2026-01-01T00:00:00Z"
+        set_doc(models={"base": flag_model("a"), "top": reader()}),
+        version=4,
+        saved_at="2026-01-01T00:00:00Z",
     )
     table, fmt, items, _ = case_decision_set()
     return table, fmt, items, {"load": lambda _t: copy.deepcopy(doc)}
@@ -294,7 +318,12 @@ def case_stored_set_by_lambda():
 
 def case_version_pin():
     st = two_versions()
-    items = [{"parameters": records(flag=True)}, {"parameters": records(flag=False)}, {"parameters": {}}, "{"]
+    items = [
+        {"parameters": records(flag=True)},
+        {"parameters": records(flag=False)},
+        {"parameters": {}},
+        "{",
+    ]
     return "triage.mech", FORMAT_DECISION, items, dict(reads(st), version=1)
 
 
@@ -307,7 +336,12 @@ def case_content_pin():
     st = two_versions()
     first = st.version("triage.mech", 1)
     items = [{"parameters": records(flag=True)}, {"parameters": records(flag=False)}, 7]
-    return "triage.mech", FORMAT_DECISION, items, dict(reads(st), content_sha256=first["content_sha256"])
+    return (
+        "triage.mech",
+        FORMAT_DECISION,
+        items,
+        dict(reads(st), content_sha256=first["content_sha256"]),
+    )
 
 
 def case_content_pin_without_search():
@@ -376,7 +410,10 @@ def test_the_cases_reach_hit_no_match_blocked_and_source_shapes():
     assert outs[2]["result"]["state"] == "NO_MATCH" and outs[0]["result"]["state"] == "PASS"
     table, fmt, items, kw = CASES["capability_read_as"]()
     outs = equivalent(table, fmt, items, **kw)
-    assert (outs[0]["source"]["table"], outs[0]["source"]["read_as"]) == (TABLE_CAPABILITY, CAP_OLD_NAME)
+    assert (outs[0]["source"]["table"], outs[0]["source"]["read_as"]) == (
+        TABLE_CAPABILITY,
+        CAP_OLD_NAME,
+    )
     table, fmt, items, kw = CASES["alias_of"]()
     outs = equivalent(table, fmt, items, **kw)
     assert outs[0]["source"]["alias_of"] == "supplement.requirements"
@@ -386,7 +423,10 @@ def test_the_cases_reach_hit_no_match_blocked_and_source_shapes():
         assert outs[0]["source"]["kind"] == "INLINE" and outs[0]["source"]["version"] is None
     table, fmt, items, kw = CASES["version_pin"]()
     outs = equivalent(table, fmt, items, **kw)
-    assert outs[0]["source"]["pin"] == {"version": 1} and outs[0]["result"]["decision"]["state"] == "V1"
+    assert (
+        outs[0]["source"]["pin"] == {"version": 1}
+        and outs[0]["result"]["decision"]["state"] == "V1"
+    )
     table, fmt, items, kw = CASES["content_pin"]()
     outs = equivalent(table, fmt, items, **kw)
     assert outs[0]["source"]["version"] == 1 and "content_sha256" in outs[0]["source"]["pin"]
@@ -409,25 +449,55 @@ def _broken(*_a):
 
 TABLE_LEVEL = {
     # name, (table, fmt, kw-builder) -> the code every item that passed step 2 carries
-    "missing": ("p2.bbbbbbbb-0000-4000-8000-000000000002", FORMAT_DECISION, lambda: reads(store(p2_doc())),
-                "STORED_TABLE_MISSING"),
-    "missing_scene_topic": (TABLE_SCENE_TOPIC, FORMAT_SCENE_TOPIC, lambda: reads(StorageTables(FakeStorage())),
-                            "STORED_TABLE_MISSING"),
-    "wrong_format": ("supplement.requirements", FORMAT_DECISION, lambda: reads(store(supplement_doc())),
-                     "STORED_TABLE_FORMAT_MISMATCH"),
-    "wrong_format_set": ("triage.mech", FORMAT_DECISION_SET, lambda: reads(store(table_doc())),
-                         "STORED_TABLE_FORMAT_MISMATCH"),
+    "missing": (
+        "p2.bbbbbbbb-0000-4000-8000-000000000002",
+        FORMAT_DECISION,
+        lambda: reads(store(p2_doc())),
+        "STORED_TABLE_MISSING",
+    ),
+    "missing_scene_topic": (
+        TABLE_SCENE_TOPIC,
+        FORMAT_SCENE_TOPIC,
+        lambda: reads(StorageTables(FakeStorage())),
+        "STORED_TABLE_MISSING",
+    ),
+    "wrong_format": (
+        "supplement.requirements",
+        FORMAT_DECISION,
+        lambda: reads(store(supplement_doc())),
+        "STORED_TABLE_FORMAT_MISMATCH",
+    ),
+    "wrong_format_set": (
+        "triage.mech",
+        FORMAT_DECISION_SET,
+        lambda: reads(store(table_doc())),
+        "STORED_TABLE_FORMAT_MISMATCH",
+    ),
     "unavailable": (P2, FORMAT_DECISION, lambda: {"load": _broken}, "STORED_TABLE_UNAVAILABLE"),
-    "version_missing": ("triage.mech", FORMAT_DECISION, lambda: dict(reads(two_versions()), version=5),
-                        "STORED_TABLE_VERSION_MISSING"),
-    "content_missing": ("triage.mech", FORMAT_DECISION,
-                        lambda: dict(reads(two_versions()), content_sha256="ab" * 32),
-                        "STORED_TABLE_VERSION_MISSING"),
-    "pin_without_version_reader": (P2, FORMAT_DECISION, lambda: {"load": store(p2_doc()).load, "version": 1},
-                                   "STORED_TABLE_UNAVAILABLE"),
-    "invalid_stored": (SUPPLEMENT_FIXTURES["invalid"][0]["doc"]["table"], FORMAT_SUPPLEMENT,
-                       lambda: {"load": lambda _t: copy.deepcopy(SUPPLEMENT_FIXTURES["invalid"][0]["doc"])},
-                       SUPPLEMENT_FIXTURES["invalid"][0]["error_code"]),
+    "version_missing": (
+        "triage.mech",
+        FORMAT_DECISION,
+        lambda: dict(reads(two_versions()), version=5),
+        "STORED_TABLE_VERSION_MISSING",
+    ),
+    "content_missing": (
+        "triage.mech",
+        FORMAT_DECISION,
+        lambda: dict(reads(two_versions()), content_sha256="ab" * 32),
+        "STORED_TABLE_VERSION_MISSING",
+    ),
+    "pin_without_version_reader": (
+        P2,
+        FORMAT_DECISION,
+        lambda: {"load": store(p2_doc()).load, "version": 1},
+        "STORED_TABLE_UNAVAILABLE",
+    ),
+    "invalid_stored": (
+        SUPPLEMENT_FIXTURES["invalid"][0]["doc"]["table"],
+        FORMAT_SUPPLEMENT,
+        lambda: {"load": lambda _t: copy.deepcopy(SUPPLEMENT_FIXTURES["invalid"][0]["doc"])},
+        SUPPLEMENT_FIXTURES["invalid"][0]["error_code"],
+    ),
 }
 
 
@@ -438,7 +508,10 @@ def _version_and_content_mismatch():
 
 
 TABLE_LEVEL["version_and_content_mismatch"] = (
-    "triage.mech", FORMAT_DECISION, _version_and_content_mismatch, "STORED_TABLE_VERSION_MISSING"
+    "triage.mech",
+    FORMAT_DECISION,
+    _version_and_content_mismatch,
+    "STORED_TABLE_VERSION_MISSING",
 )
 
 
@@ -448,13 +521,22 @@ def _corrupt_scene_topic():
     return reads(tables)
 
 
-TABLE_LEVEL["corrupt"] = (TABLE_SCENE_TOPIC, FORMAT_SCENE_TOPIC, _corrupt_scene_topic, "ROUTE_TABLE_CORRUPT")
+TABLE_LEVEL["corrupt"] = (
+    TABLE_SCENE_TOPIC,
+    FORMAT_SCENE_TOPIC,
+    _corrupt_scene_topic,
+    "ROUTE_TABLE_CORRUPT",
+)
 
 
 @pytest.mark.parametrize("name", sorted(TABLE_LEVEL))
 def test_a_table_level_problem_is_every_remaining_items(name):
     table, fmt, kw_of, code = TABLE_LEVEL[name]
-    items = MIXED if fmt != FORMAT_SCENE_TOPIC else [{"intent": "BUILD_STEPS"}, "{", {"intent": "X"}, [1]]
+    items = (
+        MIXED
+        if fmt != FORMAT_SCENE_TOPIC
+        else [{"intent": "BUILD_STEPS"}, "{", {"intent": "X"}, [1]]
+    )
     if fmt == FORMAT_SUPPLEMENT:
         items = [{"scene_id": "P_02_04_01"}, "{", {"scene_id": "P_02_04_01"}, [1]]
     kw = kw_of()
@@ -462,11 +544,17 @@ def test_a_table_level_problem_is_every_remaining_items(name):
     for item, out in zip(items, outs):
         bad_input = item in ("{", [1])
         if bad_input:
-            assert (out["error"]["code"], out["error"]["path"]) == ("INPUT_INVALID", "inputs_json"), out
+            assert (out["error"]["code"], out["error"]["path"]) == (
+                "INPUT_INVALID",
+                "inputs_json",
+            ), out
             assert out["source"] is None
         else:
             assert out["error"]["code"] == code and out["result"] is None, out
-    assert len({json.dumps(o, sort_keys=True) for o, i in zip(outs, items) if i not in ("{", [1])}) == 1
+    assert (
+        len({json.dumps(o, sort_keys=True) for o, i in zip(outs, items) if i not in ("{", [1])})
+        == 1
+    )
 
 
 def test_a_content_pin_mismatch_keeps_each_items_source():
@@ -485,10 +573,22 @@ STEP_ONE = {
     "unknown_format_and_empty_name": ("", "nope/v1", {}, "FAILED", "STORED_TABLE_FORMAT_UNKNOWN"),
     "bad_name": ("Bad Name", FORMAT_DECISION, {}, "FAILED", "ROUTE_TABLE_INVALID"),
     "scene_topic_other_name": ("target.foo", FORMAT_SCENE_TOPIC, {}, "FAILED", "STORED_TABLE_NAME"),
-    "capability_other_name": ("target.scene.topic", FORMAT_CAPABILITY, {}, "FAILED", "STORED_TABLE_NAME"),
+    "capability_other_name": (
+        "target.scene.topic",
+        FORMAT_CAPABILITY,
+        {},
+        "FAILED",
+        "STORED_TABLE_NAME",
+    ),
     "bad_version_pin": (P2, FORMAT_DECISION, {"version": "abc"}, "FAILED", "INPUT_INVALID"),
     "zero_version_pin": (P2, FORMAT_DECISION, {"version": 0}, "FAILED", "INPUT_INVALID"),
-    "bad_content_pin": (P2, FORMAT_DECISION, {"content_sha256": "AB" * 32}, "FAILED", "INPUT_INVALID"),
+    "bad_content_pin": (
+        P2,
+        FORMAT_DECISION,
+        {"content_sha256": "AB" * 32},
+        "FAILED",
+        "INPUT_INVALID",
+    ),
 }
 
 
@@ -508,16 +608,29 @@ def test_an_input_independent_refusal_is_every_items_even_a_bad_inputs(name):
 
 def test_a_mixed_list_keeps_each_items_own_answer_in_order():
     st = store(resource_doc())
-    good = [{"resource_id": "workshop.queue"}, {"resource_id": "workshop.stop"}, {"resource_id": "workshop.queue"}]
+    good = [
+        {"resource_id": "workshop.queue"},
+        {"resource_id": "workshop.stop"},
+        {"resource_id": "workshop.queue"},
+    ]
     items = [good[0], "{", good[1], {"resource_id": "nope.nope"}, good[2]]
     outs = equivalent("dispatch.resource", FORMAT_RESOURCE, items, **reads(st))
-    assert [o["status"] for o in outs] == ["SUCCEEDED", "FAILED", "SUCCEEDED", "NOT_FOUND", "SUCCEEDED"]
+    assert [o["status"] for o in outs] == [
+        "SUCCEEDED",
+        "FAILED",
+        "SUCCEEDED",
+        "NOT_FOUND",
+        "SUCCEEDED",
+    ]
     assert [o["result"]["resource_id"] for o in (outs[0], outs[2], outs[4])] == [
         "workshop.queue",
         "workshop.stop",
         "workshop.queue",
     ]
-    assert outs[1]["error"]["code"] == "INPUT_INVALID" and outs[3]["error"]["code"] == "RESOURCE_UNKNOWN"
+    assert (
+        outs[1]["error"]["code"] == "INPUT_INVALID"
+        and outs[3]["error"]["code"] == "RESOURCE_UNKNOWN"
+    )
     assert outs[0] == outs[4], "a duplicate is evaluated each time to the same receipt"
 
 
@@ -572,8 +685,9 @@ def test_a_pinned_read_is_the_same_reads_for_one_item_as_for_many(pin):
         c = Counter(st)
         pins = {"version": 1} if pin == "version" else {"content_sha256": sha}
         items = [{"parameters": records(flag=True)}] * n
-        answer, _ = evaluate_batch("triage.mech", FORMAT_DECISION, items, **c.kw(pin != "content_without_search"),
-                                   **pins)
+        answer, _ = evaluate_batch(
+            "triage.mech", FORMAT_DECISION, items, **c.kw(pin != "content_without_search"), **pins
+        )
         assert answer["statuses"] == ["SUCCEEDED"] * n
         return c.calls
 
@@ -588,7 +702,9 @@ def test_no_read_when_every_item_fails_its_input():
     c = Counter(store(p2_doc()))
     answer, texts = evaluate_batch(P2, FORMAT_DECISION, ["{", [1], 5, '"x"'], **c.kw())
     assert c.calls == {} and answer["statuses"] == ["FAILED"] * 4
-    assert texts == [single_json(P2, FORMAT_DECISION, i, load=_broken) for i in ["{", [1], 5, '"x"']]
+    assert texts == [
+        single_json(P2, FORMAT_DECISION, i, load=_broken) for i in ["{", [1], 5, '"x"']
+    ]
 
 
 def test_a_missing_table_is_one_read_too():
@@ -663,7 +779,9 @@ def test_editing_one_receipt_changes_no_other(name):
     outs = evaluate_stored_many(table, fmt, items + items, **kw)
     _scramble(outs[0])
     _scramble(outs[len(items)])
-    rest = [json.dumps(o, ensure_ascii=False) for o in outs[1 : len(items)] + outs[len(items) + 1 :]]
+    rest = [
+        json.dumps(o, ensure_ascii=False) for o in outs[1 : len(items)] + outs[len(items) + 1 :]
+    ]
     assert rest == expect[1:] + expect[1:]
     # and the next call reads the table as stored
     assert [single_json(table, fmt, i, **kw) for i in items] == expect
@@ -679,7 +797,9 @@ def test_model_digest_with_a_memo_is_the_digest_without():
     plain = stored_tables._model_sha256(clean["model"])
     assert stored_tables._model_sha256(clean["model"], memo) == plain
     assert stored_tables._model_sha256(clean["model"], memo) == plain
-    assert stored_tables._model_sha256(other["model"], memo) == stored_tables._model_sha256(other["model"])
+    assert stored_tables._model_sha256(other["model"], memo) == stored_tables._model_sha256(
+        other["model"]
+    )
     assert stored_tables._model_sha256(other["model"], memo) != plain
     # an equal model that is another object is hashed for itself, never taken from the memo by a reused id
     twin = copy.deepcopy(clean["model"])
@@ -751,7 +871,15 @@ def test_the_answer_echoes_the_standard_name_and_never_carries_the_items():
     st = store(p2_doc())
     answer, texts = evaluate_batch("support." + P2, FORMAT_DECISION, [GOOD], **reads(st))
     assert answer["table"] == json.loads(texts[0])["table"]
-    assert set(answer) == {"schema_version", "status", "table", "format", "count", "statuses", "error"}
+    assert set(answer) == {
+        "schema_version",
+        "status",
+        "table",
+        "format",
+        "count",
+        "statuses",
+        "error",
+    }
 
 
 def test_256_items_are_taken():
@@ -770,9 +898,14 @@ def test_257_items_are_refused_before_anything_is_evaluated(as_text, monkeypatch
     evaluated = []
     monkeypatch.setattr(stored_batch, "evaluate_stored_many", lambda *a, **k: evaluated.append(1))
     items = [GOOD] * (ITEMS_MAX + 1)
-    answer, texts = evaluate_batch(P2, FORMAT_DECISION, json.dumps(items) if as_text else items, **c.kw())
+    answer, texts = evaluate_batch(
+        P2, FORMAT_DECISION, json.dumps(items) if as_text else items, **c.kw()
+    )
     assert (answer["status"], answer["count"], answer["statuses"], texts) == ("FAILED", 0, [], [])
-    assert (answer["error"]["code"], answer["error"]["path"]) == ("STORED_TABLE_BATCH_TOO_MANY", "inputs_list_json")
+    assert (answer["error"]["code"], answer["error"]["path"]) == (
+        "STORED_TABLE_BATCH_TOO_MANY",
+        "inputs_list_json",
+    )
     assert c.calls == {} and evaluated == []
 
 
@@ -872,13 +1005,21 @@ TOOL_CALLS = [
 
 @pytest.mark.parametrize("storage_name, table, fmt, pins", TOOL_CALLS)
 @pytest.mark.parametrize("as_text", [False, True])
-def test_the_batch_tool_item_is_the_single_tools_result_json(storage_name, table, fmt, pins, as_text):
+def test_the_batch_tool_item_is_the_single_tools_result_json(
+    storage_name, table, fmt, pins, as_text
+):
     batch_tool = pytest.importorskip("tools.evaluate_stored_table_batch")
     from tools.evaluate_stored_table import EvaluateStoredTableTool
 
     storage = _storages()[storage_name]
     if storage_name == "cap":
-        items = [{"capability_id": CAP_COUPON}, json.dumps({"capability_id": "nope__x"}), "{", None, {"x": 1}]
+        items = [
+            {"capability_id": CAP_COUPON},
+            json.dumps({"capability_id": "nope__x"}),
+            "{",
+            None,
+            {"x": 1},
+        ]
     else:
         items = [
             json.dumps({"parameters": {}, "missing": "UNKNOWN"}),
@@ -892,7 +1033,9 @@ def test_the_batch_tool_item_is_the_single_tools_result_json(storage_name, table
     params = {"table": table, "format": fmt, **pins}
     out = list(
         _tool(batch_tool.EvaluateStoredTableBatchTool, storage)._invoke(
-            dict(params, inputs_list_json=json.dumps(items, ensure_ascii=False) if as_text else items)
+            dict(
+                params, inputs_list_json=json.dumps(items, ensure_ascii=False) if as_text else items
+            )
         )
     )
     assert out[0][0] == "json"
@@ -915,7 +1058,11 @@ def test_the_batch_tool_refuses_a_list_over_the_limit():
     batch_tool = pytest.importorskip("tools.evaluate_stored_table_batch")
     out = list(
         _tool(batch_tool.EvaluateStoredTableBatchTool, _storages()["p2"])._invoke(
-            {"table": P2, "format": FORMAT_DECISION, "inputs_list_json": json.dumps([{}] * (ITEMS_MAX + 1))}
+            {
+                "table": P2,
+                "format": FORMAT_DECISION,
+                "inputs_list_json": json.dumps([{}] * (ITEMS_MAX + 1)),
+            }
         )
     )
     answer = out[0][1]
@@ -926,7 +1073,9 @@ def test_the_batch_tool_refuses_a_list_over_the_limit():
 # ── review 11-25: tests for the surviving mutants ────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("name", ["supplement", "decision", "inline_decision", "capability_read_as"])
+@pytest.mark.parametrize(
+    "name", ["supplement", "decision", "inline_decision", "capability_read_as"]
+)
 def test_two_items_share_nothing(name):
     """The copy is for 'several' items: two is several (len(pending) > 1, not > 2)."""
     table, fmt, items, kw = CASES[name]()
@@ -948,7 +1097,11 @@ def test_the_digest_memo_is_new_for_every_call(monkeypatch):
     """One batch's memo: a memo kept past the call would hold every model it ever hashed."""
     memos = []
     real = stored_tables._model_sha256
-    monkeypatch.setattr(stored_tables, "_model_sha256", lambda model, memo=None: (memos.append(memo), real(model, memo))[1])
+    monkeypatch.setattr(
+        stored_tables,
+        "_model_sha256",
+        lambda model, memo=None: (memos.append(memo), real(model, memo))[1],
+    )
     table, fmt, items, kw = case_decision()
     evaluate_stored_many(table, fmt, [items[0], items[1]], **kw)
     evaluate_stored_many(table, fmt, [items[0]], **kw)
@@ -956,11 +1109,17 @@ def test_the_digest_memo_is_new_for_every_call(monkeypatch):
 
 
 def test_the_list_line_counts_utf8_bytes_not_characters():
-    note = "名" * (INPUT_BYTES_MAX // 6 + 1)  # 3 bytes each: two items < 1 MiB characters, > 1 MiB bytes
+    note = "名" * (
+        INPUT_BYTES_MAX // 6 + 1
+    )  # 3 bytes each: two items < 1 MiB characters, > 1 MiB bytes
     items = [{"parameters": {}, "note": note}] * 2
     for raw in (items, json.dumps(items, ensure_ascii=False)):
         answer, texts = evaluate_batch(P2, FORMAT_DECISION, raw, **reads(store(p2_doc())))
-        assert (answer["status"], answer["error"]["code"], texts) == ("FAILED", "STORED_TABLE_BATCH_TOO_LARGE", [])
+        assert (answer["status"], answer["error"]["code"], texts) == (
+            "FAILED",
+            "STORED_TABLE_BATCH_TOO_LARGE",
+            [],
+        )
 
 
 def test_a_list_of_exactly_one_mib_is_taken_one_byte_more_is_not():
@@ -982,11 +1141,17 @@ def test_the_receipt_line_counts_utf8_bytes(monkeypatch):
     assert len(text.encode("utf-8")) > len(text)
     monkeypatch.setattr(stored_batch, "ITEMS_BYTES_MAX", 2 * len(text.encode("utf-8")) - 1)
     answer, texts = evaluate_batch(table, fmt, [item, item], **kw)
-    assert (answer["status"], answer["error"]["code"], texts) == ("FAILED", "STORED_TABLE_BATCH_TOO_LARGE", [])
+    assert (answer["status"], answer["error"]["code"], texts) == (
+        "FAILED",
+        "STORED_TABLE_BATCH_TOO_LARGE",
+        [],
+    )
 
 
 def test_the_answer_echoes_a_full_spelled_delivery_name_short():
-    answer, texts = evaluate_batch("support.triage.mech", FORMAT_DECISION, [GOOD], **reads(two_versions()))
+    answer, texts = evaluate_batch(
+        "support.triage.mech", FORMAT_DECISION, [GOOD], **reads(two_versions())
+    )
     assert answer["table"] == "triage.mech" == json.loads(texts[0])["table"]
 
 
@@ -995,16 +1160,24 @@ def test_an_empty_format_is_echoed_as_the_items_echo_it():
     assert answer["format"] == "" == json.loads(texts[0])["format"]
 
 
-@pytest.mark.parametrize("pins", [{"version": "  "}, {"content_sha256": " "}, {"version": " 1 ", "content_sha256": "  "}])
+@pytest.mark.parametrize(
+    "pins", [{"version": "  "}, {"content_sha256": " "}, {"version": " 1 ", "content_sha256": "  "}]
+)
 def test_the_batch_tool_strips_blank_pins_as_the_single_tool(pins):
     batch_tool = pytest.importorskip("tools.evaluate_stored_table_batch")
     from tools.evaluate_stored_table import EvaluateStoredTableTool
 
     storage = _storages()["p2"]
     params = {"table": P2, "format": FORMAT_DECISION, **pins}
-    out = list(_tool(batch_tool.EvaluateStoredTableBatchTool, storage)._invoke(dict(params, inputs_list_json=[GOOD])))
+    out = list(
+        _tool(batch_tool.EvaluateStoredTableBatchTool, storage)._invoke(
+            dict(params, inputs_list_json=[GOOD])
+        )
+    )
     texts = {m[1]: m[2] for m in out[1:]}["item_result_jsons"]
-    single = list(_tool(EvaluateStoredTableTool, storage)._invoke(dict(params, inputs_json=GOOD)))[3][2]
+    single = list(_tool(EvaluateStoredTableTool, storage)._invoke(dict(params, inputs_json=GOOD)))[
+        3
+    ][2]
     assert texts == [single] and json.loads(single)["status"] == "SUCCEEDED"
 
 
@@ -1016,9 +1189,17 @@ def test_the_batch_tool_refuses_a_deactivated_table_for_every_item_that_read_it(
     L.deactivated(st, L.HANDLE)
     tool = _tool(batch_tool.EvaluateStoredTableBatchTool, st)
     tool.session.app_id = "00000000-0000-4000-8000-0000000000cc"
-    out = list(tool._invoke({"table": L.HANDLE, "format": FORMAT_DECISION, "inputs_list_json": [GOOD, "{", GOOD]}))
+    out = list(
+        tool._invoke(
+            {"table": L.HANDLE, "format": FORMAT_DECISION, "inputs_list_json": [GOOD, "{", GOOD]}
+        )
+    )
     texts = {m[1]: m[2] for m in out[1:]}["item_result_jsons"]
-    assert [json.loads(t)["error"]["code"] for t in texts] == ["TABLE_DEACTIVATED", "INPUT_INVALID", "TABLE_DEACTIVATED"]
+    assert [json.loads(t)["error"]["code"] for t in texts] == [
+        "TABLE_DEACTIVATED",
+        "INPUT_INVALID",
+        "TABLE_DEACTIVATED",
+    ]
 
 
 def test_the_batch_tool_counts_an_old_names_read_once_per_call():
@@ -1028,15 +1209,29 @@ def test_the_batch_tool_counts_an_old_names_read_once_per_call():
     storage = _storages()["cap"]
     before = alias_reads.read_back(storage)["names"][CAP_OLD_NAME]["reads"]
     tool = _tool(batch_tool.EvaluateStoredTableBatchTool, storage)
-    list(tool._invoke({"table": CAP_OLD_NAME, "format": FORMAT_CAPABILITY,
-                       "inputs_list_json": [{"capability_id": CAP_COUPON}] * 5}))
+    list(
+        tool._invoke(
+            {
+                "table": CAP_OLD_NAME,
+                "format": FORMAT_CAPABILITY,
+                "inputs_list_json": [{"capability_id": CAP_COUPON}] * 5,
+            }
+        )
+    )
     assert alias_reads.read_back(storage)["names"][CAP_OLD_NAME]["reads"] == before + 1
 
 
 def test_the_batch_tool_result_json_is_the_answer_unescaped():
     batch_tool = pytest.importorskip("tools.evaluate_stored_table_batch")
-    out = list(_tool(batch_tool.EvaluateStoredTableBatchTool, _storages()["p2"])._invoke(
-        {"table": P2, "format": FORMAT_DECISION, "inputs_list_json": json.dumps([{}] * (ITEMS_MAX + 1))}))
+    out = list(
+        _tool(batch_tool.EvaluateStoredTableBatchTool, _storages()["p2"])._invoke(
+            {
+                "table": P2,
+                "format": FORMAT_DECISION,
+                "inputs_list_json": json.dumps([{}] * (ITEMS_MAX + 1)),
+            }
+        )
+    )
     variables = {m[1]: m[2] for m in out[1:]}
     assert variables["result_json"] == json.dumps(out[0][1], ensure_ascii=False)
 
@@ -1047,9 +1242,19 @@ def test_the_batch_tool_searches_a_content_pin_along_the_chain(monkeypatch):
     sha = StorageTables(storage).version(P2, 1)["content_sha256"]
     calls = []
     real = StorageTables.find_content
-    monkeypatch.setattr(StorageTables, "find_content", lambda self, *a: (calls.append(a), real(self, *a))[1])
-    out = list(_tool(batch_tool.EvaluateStoredTableBatchTool, storage)._invoke(
-        {"table": P2, "format": FORMAT_DECISION, "content_sha256": sha, "inputs_list_json": [GOOD, GOOD]}))
+    monkeypatch.setattr(
+        StorageTables, "find_content", lambda self, *a: (calls.append(a), real(self, *a))[1]
+    )
+    out = list(
+        _tool(batch_tool.EvaluateStoredTableBatchTool, storage)._invoke(
+            {
+                "table": P2,
+                "format": FORMAT_DECISION,
+                "content_sha256": sha,
+                "inputs_list_json": [GOOD, GOOD],
+            }
+        )
+    )
     assert out[0][1]["statuses"] == ["SUCCEEDED", "SUCCEEDED"] and len(calls) == 1
 
 
@@ -1098,10 +1303,14 @@ def test_the_receipt_line_stops_evaluating_once_crossed(monkeypatch):
         "item_result_jsons",
         [],
     )
-    assert len(calls) == 4, "three fit the line, the fourth crosses it, nothing after it is evaluated"
+    assert len(calls) == 4, (
+        "three fit the line, the fourth crosses it, nothing after it is evaluated"
+    )
     # exactly on the line is taken, and the same list one item shorter is the single results
     answer, texts = evaluate_batch(table, fmt, [items[0]] * 3, **kw)
-    assert answer["status"] == "SUCCEEDED" and texts == [single_json(table, fmt, items[0], **kw)] * 3
+    assert (
+        answer["status"] == "SUCCEEDED" and texts == [single_json(table, fmt, items[0], **kw)] * 3
+    )
 
 
 def test_the_receipt_line_counts_the_items_refused_before_evaluation(monkeypatch):
@@ -1109,10 +1318,20 @@ def test_the_receipt_line_counts_the_items_refused_before_evaluation(monkeypatch
     table, fmt, items, kw = case_decision()
     bad = single_json(table, fmt, "{", **kw)
     good = single_json(table, fmt, items[0], **kw)
-    monkeypatch.setattr(stored_batch, "ITEMS_BYTES_MAX", len(good.encode("utf-8")) + 2 * len(bad.encode("utf-8")) - 1)
+    monkeypatch.setattr(
+        stored_batch,
+        "ITEMS_BYTES_MAX",
+        len(good.encode("utf-8")) + 2 * len(bad.encode("utf-8")) - 1,
+    )
     answer, texts = evaluate_batch(table, fmt, ["{", items[0], "{"], **kw)
-    assert (answer["status"], answer["error"]["code"], texts) == ("FAILED", "STORED_TABLE_BATCH_TOO_LARGE", [])
-    monkeypatch.setattr(stored_batch, "ITEMS_BYTES_MAX", len(good.encode("utf-8")) + 2 * len(bad.encode("utf-8")))
+    assert (answer["status"], answer["error"]["code"], texts) == (
+        "FAILED",
+        "STORED_TABLE_BATCH_TOO_LARGE",
+        [],
+    )
+    monkeypatch.setattr(
+        stored_batch, "ITEMS_BYTES_MAX", len(good.encode("utf-8")) + 2 * len(bad.encode("utf-8"))
+    )
     answer, texts = evaluate_batch(table, fmt, ["{", items[0], "{"], **kw)
     assert answer["status"] == "SUCCEEDED" and texts == [bad, good, bad]
 
@@ -1120,10 +1339,14 @@ def test_the_receipt_line_counts_the_items_refused_before_evaluation(monkeypatch
 def test_measuring_text_utf8_cannot_carry_never_raises():
     """The list and the receipts are measured, never refused for a lone surrogate: three bytes, as it would take."""
     assert stored_batch._bytes("\ud800") == 3 and stored_batch._bytes("名a") == 4
-    answer, texts = evaluate_batch("p2.\ud800", FORMAT_DECISION, ["\ud800", "{\"\ud800\": 1}"], load=lambda _t: None)
+    answer, texts = evaluate_batch(
+        "p2.\ud800", FORMAT_DECISION, ["\ud800", '{"\ud800": 1}'], load=lambda _t: None
+    )
     assert answer["status"] == "SUCCEEDED"
-    assert texts == [single_json("p2.\ud800", FORMAT_DECISION, i, load=lambda _t: None) for i in ("\ud800",
-                                                                                                    "{\"\ud800\": 1}")]
+    assert texts == [
+        single_json("p2.\ud800", FORMAT_DECISION, i, load=lambda _t: None)
+        for i in ("\ud800", '{"\ud800": 1}')
+    ]
 
 
 @pytest.mark.parametrize("as_text", [False, True])
@@ -1133,7 +1356,11 @@ def test_an_unencodable_item_among_good_ones_is_only_its_own(as_text):
     bad = {"resource_id": "workshop.queue", "\udfff": 1}
     raw = [items[0], bad, items[1]]
     answer, texts = evaluate_batch(table, fmt, json.dumps(raw) if as_text else raw, **kw)
-    assert answer["statuses"] == ["SUCCEEDED", json.loads(single_json(table, fmt, bad, **kw))["status"], "SUCCEEDED"]
+    assert answer["statuses"] == [
+        "SUCCEEDED",
+        json.loads(single_json(table, fmt, bad, **kw))["status"],
+        "SUCCEEDED",
+    ]
     assert texts == [single_json(table, fmt, i, **kw) for i in raw]
 
 
@@ -1153,11 +1380,18 @@ def test_each_item_is_evaluated_once_in_the_given_order_duplicates_too(monkeypat
     """按给的次序求、重复的项照样再求一次 (DMN 2.0.107 §七): no reordering, no de-duplication, each called in order."""
     order = []
     real = stored_tables._evaluate_one
-    monkeypatch.setattr(stored_tables, "_evaluate_one", lambda out, *a: (order.append(id(out)), real(out, *a))[1])
+    monkeypatch.setattr(
+        stored_tables, "_evaluate_one", lambda out, *a: (order.append(id(out)), real(out, *a))[1]
+    )
     table, fmt, items, kw = case_decision()
     seen = []
-    outs = evaluate_stored_many(table, fmt, [items[0], "{", items[1], items[0], items[0]], **kw,
-                                each=lambda i, out: seen.append(i))
+    outs = evaluate_stored_many(
+        table,
+        fmt,
+        [items[0], "{", items[1], items[0], items[0]],
+        **kw,
+        each=lambda i, out: seen.append(i),
+    )
     assert order == [id(outs[i]) for i in (0, 2, 3, 4)]
     assert seen == [0, 2, 3, 4]
 
@@ -1169,7 +1403,9 @@ def test_the_receipt_line_stops_at_the_first_item_over_it_in_utf8_bytes(monkeypa
     real = stored_tables._evaluate_one
     monkeypatch.setattr(stored_tables, "_evaluate_one", lambda *a: (calls.append(1), real(*a))[1])
     table, fmt, items, kw = case_decision()
-    item = {"parameters": {}}  # BLOCKED: a Chinese message, so its UTF-8 bytes are over its characters
+    item = {
+        "parameters": {}
+    }  # BLOCKED: a Chinese message, so its UTF-8 bytes are over its characters
     text = single_json(table, fmt, item, **kw)
     b, c = len(text.encode("utf-8")), len(text)
     k = c // (b - c) + 1  # k items fit k * b bytes; counted in characters, k + 1 would fit too
