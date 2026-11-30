@@ -235,6 +235,10 @@ def capability_declared():
             "service_keys": list(CC.SERVICE_KEYS),
             "list_filters": list(CC.LIST_FILTERS),
             "list_filters_new_form": list(CC.MODE_FILTERS),
+            # 0.5.48-rc2 (DMN 2.0 :659 / :366 / :691; 协调 11-30 02:1x): service may carry call (调用)
+            "service_optional_keys": list(CC.SERVICE_OPTIONAL_KEYS),
+            "call_keys": list(CC.CALL_KEYS),
+            "call_required_keys": list(CC.CALL_REQUIRED_KEYS),
         },
         "spellings": {
             "entity_kind": CC.KIND_RE.pattern,  # entity, subject_entity, facts[].object in the new row form
@@ -259,6 +263,7 @@ def capability_declared():
             "service_batches": list(CC.BATCHES),
             "service_invalidating_events": list(CC.INVALIDATING_EVENTS),
             "service_readers": list(CC.READERS),
+            "call_auths": list(CC.CALL_AUTHS),  # 0.5.48-rc2: 鉴权方式码闭集
         },
         "limits": {
             "capabilities": CC.MAX_CAPABILITIES,

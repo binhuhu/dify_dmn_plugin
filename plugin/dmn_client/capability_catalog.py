@@ -43,6 +43,7 @@ This module does not import stored_tables (stored_tables imports it).
 """
 
 import copy
+import json
 import re
 import unicodedata
 
@@ -233,6 +234,38 @@ SERVICE_KEYS = (
     "readers",
 )
 MAX_PAGE, MAX_TIMEOUT_MS, MAX_VALID_S = 500, 120000, 86400
+
+# 0.5.48-rc2 (DMN 2.0 §一 :318 / :322, §十 :659 and the store check :366; 裁定 2026-11-24「能力号到接口调用」A 句与四条护栏;
+# 协调 11-30 02:1x): the service cell may carry one more cell, call (调用): where and how the one generic fetch calls the
+# interface. Optional: a service without it is checked, stored and digested as before. The key names are the locate-query
+# line's writing (Q1 draft 11-30). At store time three things only (协调 11-30 ③): the address's shape (a host, then a
+# path; no scheme, account, query string, no credential), the auth code in its closed set, and the request template's
+# references (only this row's inputs and fixed values, DMN 2.0 :366; no derived names). The host whitelist is the fetch
+# graph's and is checked by it at run time (not here: not in the plugin, not in the public repo). Per-class row caps and
+# page caps go in paging (协调 11-30 ①); the plugin takes paging's existing writing only.
+SERVICE_OPTIONAL_KEYS = ("call",)
+CALL_KEYS = (
+    "host_path",
+    "method",
+    "auth",
+    "headers",
+    "request",
+    "window_days",
+    "ok",
+    "shape",
+    "rows_path",
+    "root",
+    "row_id_field",
+)
+CALL_REQUIRED_KEYS = ("host_path", "method", "auth")
+# 鉴权方式码（签名方式码）闭集：定位查询线现有四种（协调 11-30 派单）；口令在取数图环境变量里按码取，不进表
+CALL_AUTHS = ("NONE", "CALLER_OPTIMUS", "KEEL_STATIC", "ORDER_GATEWAY")
+# host[:port]/path: a host name or address, an optional port, then a path; no scheme, account (@) or query string (?)
+HOST_PATH_RE = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})(?::[0-9]{1,5})?/[A-Za-z0-9_./~%-]{0,400}$"
+)
+# a reference in the request template is a whole string "$<input>"; any other string with $ is not a fixed value
+CALL_REF_TOKEN_RE = re.compile(r"^\$([A-Za-z][A-Za-z0-9_]{0,63})$")
 
 NEW_ROW_RULE = (
     "一行 = "
@@ -458,10 +491,98 @@ def _roles(raw, p):
     return sorted(raw)
 
 
-def _service(raw, p):
+def _strings(value, keys=True):
+    """Every string in a JSON value, its keys too (keys = True) or its values only, depth first."""
+    if type(value) is str:
+        yield value
+    elif type(value) is dict:
+        for k, v in value.items():
+            if keys:
+                yield k
+            yield from _strings(v, keys)
+    elif type(value) is list:
+        for v in value:
+            yield from _strings(v, keys)
+
+
+def _call(raw, inputs, p):
+    """service.call (调用, 0.5.48-rc2): the address, method, auth code and request of the row's interface. Checked at
+    store time for three things only (协调 11-30 ③): the address's shape, the auth code, and that the request template
+    refers to nothing but this row's inputs (DMN 2.0 :366). No credential anywhere in the cell (same words as call_ref)."""
     _need(
-        type(raw) is dict and set(raw) == set(SERVICE_KEYS),
-        "service = " + " / ".join(SERVICE_KEYS),
+        type(raw) is dict
+        and set(CALL_REQUIRED_KEYS) <= set(raw) <= set(CALL_KEYS)
+        and type(raw["method"]) is str
+        and raw["method"] != "",
+        "call（调用）= " + " / ".join(CALL_KEYS) + "（" + "、".join(CALL_REQUIRED_KEYS) + " 必写）",
+        p,
+        "CAPABILITY_CALL_INVALID",
+    )
+    _need(
+        type(raw["host_path"]) is str and HOST_PATH_RE.fullmatch(raw["host_path"]) is not None,
+        "call.host_path = 主机[:端口]/路径：要有主机，不写协议、账号、查询串",
+        p + ".host_path",
+        "CAPABILITY_CALL_INVALID",
+    )
+    _need(
+        raw["auth"] in CALL_AUTHS,
+        "call.auth（鉴权方式码）只能是 "
+        + " / ".join(CALL_AUTHS)
+        + "：表里只写码，口令在取数图环境变量里按码取",
+        p + ".auth",
+        "CAPABILITY_CALL_AUTH_UNKNOWN",
+    )
+    try:
+        text = json.dumps(raw, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError):
+        _need(False, "call（调用）只收 JSON 值", p, "CAPABILITY_CALL_INVALID")
+    _need(
+        "://" not in text,
+        "call 里不写协议（http:// https://）：地址写 host_path = 主机[:端口]/路径",
+        p,
+        "CAPABILITY_CALL_INVALID",
+    )
+    low = text.lower()
+    words = [x for s in _strings(raw) for x in re.split(r"[^A-Za-z0-9]+", s) if x]
+    bad = sorted(
+        {w for w in CREDENTIAL_STEMS if w in low}
+        | {x.lower() for x in words if x.lower() in CREDENTIAL_SEGMENTS}
+        | ({"（像密钥的一串）"} if any(KEY_LIKE.match(x) for x in words) else set())
+    )
+    _need(
+        not bad,
+        "call 里不许出现口令、密钥、签名之类（%s）：口令在取数图环境变量，表里只写鉴权方式码"
+        % "、".join(bad),
+        p,
+        "CAPABILITY_CALL_CREDENTIAL",
+    )
+    names = set(inputs)
+    for s in _strings(raw):
+        if "$" not in s:
+            continue
+        m = CALL_REF_TOKEN_RE.fullmatch(s)
+        _need(
+            m is not None and m.group(1) in names,
+            "call 的请求模板只许引本行入参（%s）与定值：%s 不是本行入参的引用（引用整格写 $入参名）"
+            % (" / ".join(sorted(names)), s[:64]),
+            p,
+            "CAPABILITY_CALL_REF_NOT_INPUT",
+        )
+    return json.loads(text)
+
+
+def _service(raw, p, inputs=None):
+    _need(
+        type(raw) is dict
+        and set(SERVICE_KEYS) <= set(raw) <= set(SERVICE_KEYS) | set(SERVICE_OPTIONAL_KEYS),
+        # a service without call is refused in 0.5.48-rc1's words, byte for byte
+        "service = "
+        + " / ".join(SERVICE_KEYS)
+        + (
+            "（可加 " + " / ".join(SERVICE_OPTIONAL_KEYS) + "）"
+            if type(raw) is dict and "call" in raw
+            else ""
+        ),
         p,
     )
     _need(raw["purpose"] in PURPOSES, "purpose 只能是 " + " / ".join(PURPOSES), p + ".purpose")
@@ -554,6 +675,8 @@ def _service(raw, p):
             p + ".readers",
         ),
     }
+    if "call" in raw:  # 0.5.48-rc2: after the ten, so a service without call keeps its key order
+        out["call"] = _call(raw["call"], inputs or {}, p + ".call")
     # across the cells (2026-11-18, coordination ruling 150; review defect 3)
     _need(
         out["purpose"] != "LIST_CANDIDATES" or "LOCATE" in out["readers"],
@@ -709,7 +832,7 @@ def _row(raw, p, prev, moded=False, key=FACTS):
     if "note" in raw:
         out["note"] = _text(raw["note"], 200, "note", p + ".note")
     if "service" in raw:
-        out["service"] = _service(raw["service"], p + ".service")
+        out["service"] = _service(raw["service"], p + ".service", inputs)
     return out
 
 
