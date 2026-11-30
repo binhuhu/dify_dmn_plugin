@@ -867,9 +867,17 @@ def test_op_vocabulary_and_capability_vocabulary_answer_as_before(live_owners):
     # besides its own (协调定 370 ①: call_ref on infos, and alternate_of that was never listed). Without those three
     # entries it is 0.5.40's document still; with them, 0.5.44's.
     out = capability_declared()
-    assert out["content_sha256"] == CAPABILITY_VOCABULARY_0546
-    # 0.5.46 adds only datetime to values.fact_types (DMN 2.0.96 §十): without it the document is 0.5.44's
+    assert out["content_sha256"] == CAPABILITY_VOCABULARY_0548
+    # 0.5.48-rc2 adds only the call cell's keys and auth codes: without those four entries the document is 0.5.46's
     body = {k: v for k, v in out.items() if k != "content_sha256"}
+    added = ("service_optional_keys", "call_keys", "call_required_keys")
+    assert body["shapes"]["service_optional_keys"] == ["call"] and body["values"][
+        "call_auths"
+    ] == list(CC.CALL_AUTHS)
+    body["shapes"] = {k: v for k, v in body["shapes"].items() if k not in added}
+    body["values"] = {k: v for k, v in body["values"].items() if k != "call_auths"}
+    assert digest(body) == CAPABILITY_VOCABULARY_0546
+    # 0.5.46 adds only datetime to values.fact_types (DMN 2.0.96 §十): without it the document is 0.5.44's
     types = body["values"]["fact_types"]
     assert types[-1] == "datetime"
     body["values"] = dict(body["values"], fact_types=types[:-1])
@@ -890,3 +898,6 @@ CAPABILITY_VOCABULARY_0540 = "b51d490874783975d9b1e320e41193685a867e5a652ca7399a
 CAPABILITY_VOCABULARY_0544 = "fe9b4a2cd2eedac166c844abf7454fb675b65bbd8622d2f9480557a8934795fe"
 # 0.5.46 (DMN 2.0.96 §十, 协调 11-25「要定」): values.fact_types lists datetime last; nothing else changes
 CAPABILITY_VOCABULARY_0546 = "9da48901ac2aefa034da7e0c0937ade137cecb3a89eb1d9656e7d6dad0aaef47"
+# 0.5.48-rc2 (DMN 2.0 :659 / :366 / :691, 协调 11-30 02:1x): shapes.service_optional_keys / call_keys / call_required_keys and
+# values.call_auths added; nothing else changes
+CAPABILITY_VOCABULARY_0548 = "699dbf574c1923e6dda47deacf0d34ae001b6ed9a964f1276af98b2e3ac3e2be"
