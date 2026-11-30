@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 V = "scripts/no-impact-verdict.py"
 W = "scripts/no-impact-gate.sh"
 LIST = "docs/releases/v0.5.47.no-impact-accepted.json"
+LIST_0548 = "docs/releases/v0.5.48.no-impact-accepted.json"  # 0.5.48-rc1 随版清单（空），用例也钉它
 TESTS = ["tests/test_no_impact_verdict.py"]
 
 # (number, what it breaks, file, old, new)
@@ -155,6 +156,7 @@ def copy_tree(root, work):
     shutil.copytree(os.path.join(root, "scripts"), os.path.join(work, "scripts"), ignore=shutil.ignore_patterns("__pycache__"))
     os.makedirs(os.path.join(work, "docs", "releases"))
     shutil.copy2(os.path.join(root, LIST), os.path.join(work, LIST))
+    shutil.copy2(os.path.join(root, LIST_0548), os.path.join(work, LIST_0548))
 
 
 def pytest(python, work):
