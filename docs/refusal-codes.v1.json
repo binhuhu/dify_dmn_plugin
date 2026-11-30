@@ -138,6 +138,62 @@
    "tested": true
   },
   {
+   "code": "CAPABILITY_CALL_AUTH_UNKNOWN",
+   "emitted_by": [
+    "capability_catalog.py"
+   ],
+   "scope": [
+    "存表与读表"
+   ],
+   "http_status": [
+    400
+   ],
+   "meaning": "call.auth（鉴权方式码）只能是 NONE / CALLER_OPTIMUS / KEEL_STATIC / ORDER_GATEWAY：表里只写码，口令在取数图环境变量里按码取（0.5.48-rc2，DMN 2.0 :366）",
+   "tested": true
+  },
+  {
+   "code": "CAPABILITY_CALL_CREDENTIAL",
+   "emitted_by": [
+    "capability_catalog.py"
+   ],
+   "scope": [
+    "存表与读表"
+   ],
+   "http_status": [
+    400
+   ],
+   "meaning": "call 里不许出现口令、密钥、签名之类（列出命中的词）：口令在取数图环境变量，表里只写鉴权方式码（0.5.48-rc2，DMN 2.0 :366，判法同 call_ref）",
+   "tested": true
+  },
+  {
+   "code": "CAPABILITY_CALL_INVALID",
+   "emitted_by": [
+    "capability_catalog.py"
+   ],
+   "scope": [
+    "存表与读表"
+   ],
+   "http_status": [
+    400
+   ],
+   "meaning": "（话随格而变；例）call.host_path = 主机[:端口]/路径：要有主机，不写协议、账号、查询串；或 call 的键不在登记的键里、少了 host_path / method / auth（0.5.48-rc2）",
+   "tested": true
+  },
+  {
+   "code": "CAPABILITY_CALL_REF_NOT_INPUT",
+   "emitted_by": [
+    "capability_catalog.py"
+   ],
+   "scope": [
+    "存表与读表"
+   ],
+   "http_status": [
+    400
+   ],
+   "meaning": "call 的请求模板只许引本行入参（列出本行入参）与定值：某串不是本行入参的引用（引用整格写 $入参名；不收派生名与转换后缀）（0.5.48-rc2，DMN 2.0 :366，协调 11-30 02:1x ②）",
+   "tested": true
+  },
+  {
    "code": "CAPABILITY_TABLE_INVALID",
    "emitted_by": [
     "capability_catalog.py",
